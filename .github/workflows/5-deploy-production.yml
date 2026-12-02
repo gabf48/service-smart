@@ -7,8 +7,10 @@ on:
 
 jobs:
   deploy:
+    name: Deploy to Production
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: production
 
     steps:
       - name: Deploy to production over SSH
@@ -48,9 +50,11 @@ jobs:
             git rev-parse --short HEAD
 
   smoke-production:
+    name: Smoke Tests on Production
     needs: deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    environment: production
 
     steps:
       - name: Checkout repository

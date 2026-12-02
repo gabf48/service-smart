@@ -1,36 +1,28 @@
-name: Playwright E2E
+name: Deploy Staging
 
 on:
   workflow_dispatch:
     inputs:
-      environment:
-        description: "Environment"
-        required: true
-        default: "staging"
-        type: choice
-        options:
-          - staging
-          - production
-      suite:
-        description: "Test suite"
-        required: true
-        default: "smoke"
-        type: choice
-        options:
-          - smoke
-          - regression
-          - guest
-          - user
-          - admin
-          - all
+      ref:
+        description: "Git ref to deploy (branch, tag, commit)"
+        required: false
+        default: "stg"
+        type: string
 
 jobs:
-  deploy-staging:
-    if: ${{ github.event.inputs.environment == 'staging' }}
+  deploy:
+    name: Deploy to Staging
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: staging
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          fetch-depth: 0
+
       - name: Deploy to staging over SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -44,7 +36,7 @@ jobs:
 
             echo "==> Fetch latest code"
             git fetch origin
-            git reset --hard origin/stg
+            git reset --hard ${{ github.event.inputs.ref }}
 
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)

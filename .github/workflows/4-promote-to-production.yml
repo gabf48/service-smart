@@ -1,0 +1,51 @@
+name: Promote to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PROMOTE to confirm promoting staging to production"
+        required: true
+        type: string
+      run_migrations_first:
+        description: "Run migrations workflow first (recommended)"
+        required: true
+        default: "true"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    name: Promote Staging to Main (Triggers Production Deploy)
+    if: ${{ github.event.inputs.confirm == 'PROMOTE' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+
+    steps:
+      - name: Checkout staging
+        uses: actions/checkout@v4
+        with:
+          ref: stg
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Force main to staging
+        run: |
+          git fetch origin
+          git checkout -B main origin/stg
+          git push origin main --force
+
+      - name: Summary
+        run: |
+          echo "✅ Promotion complete!"
+          echo "📋 Staging (stg) → Main (production)"
+          echo "🚀 Production deploy triggered by push to main"
+          echo "🗄️ Migrations first: ${{ github.event.inputs.run_migrations_first }}"
+          echo "📦 Deployed commit: $(git rev-parse --short HEAD)"
