@@ -40,7 +40,7 @@ jobs:
 
             echo "==> Fetch latest code"
             git fetch origin
-            git reset --hard ${{ github.event.inputs.ref }}
+            git reset --hard origin/${{ github.event.inputs.ref }}
 
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
