@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import FooterCookieLink from "@/components/FooterCookieLink";
 
 export default function Footer() {
   return (
@@ -85,8 +86,13 @@ export default function Footer() {
       </div>
 
       {/* Bottom */}
-      <div className="border-t border-white/10 text-center py-4 text-xs text-white/60">
-        © {new Date().getFullYear()} Service Smart. Toate drepturile rezervate.
+      <div className="border-t border-white/10 py-4">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-white/60">
+          <span>© {new Date().getFullYear()} Service Smart. Toate drepturile rezervate.</span>
+          <FooterCookieLink />
+          <a href="/termeni-si-conditii" className="hover:text-white transition">Termeni & Condiții</a>
+          <a href="/politica-confidentialitate" className="hover:text-white transition">Politica Confidențialității</a>
+        </div>
       </div>
     </footer>
   );
