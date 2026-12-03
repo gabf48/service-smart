@@ -4,10 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Git ref to deploy (branch, tag, commit)"
-        required: false
+        description: "Branch to deploy to staging"
+        required: true
         default: "stg"
-        type: string
+        type: choice
+        options:
+          - stg
+          - main
+          - feature/cookies
 
 jobs:
   deploy:
