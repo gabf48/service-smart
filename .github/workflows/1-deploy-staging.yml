@@ -45,8 +45,10 @@ jobs:
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Install dependencies"
-            npm ci
+            echo "==> Install dependencies (clean)"
+            rm -rf node_modules package-lock.json
+            npm cache clean --force
+            npm install
 
             echo "==> Stop PM2 before build (releases .next/lock)"
             pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
