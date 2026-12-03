@@ -1,13 +1,18 @@
 "use client";
 
 import { useCookieConsent, COOKIE_CATEGORIES, CookieCategory } from "@/lib/cookie-consent";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 export default function CookieSettings() {
   const { isSettingsOpen, closeSettings, consent, updateConsent, acceptAll, rejectAll } = useCookieConsent();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -152,7 +157,7 @@ export default function CookieSettings() {
     </dialog>
   );
 
-  if (typeof window === "undefined") return null;
+  if (!mounted) return null;
   return createPortal(content, document.body);
 }
 
