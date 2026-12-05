@@ -1,10 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Force Webpack for production builds (disable Turbopack for Node 20 compatibility)
-  experimental: {
-    turbo: undefined,
-  },
+  // Turbopack disabled via NEXT_DISABLE_TURBOPACK=1 env var in build script
 };
 
 export default nextConfig;
