@@ -47,6 +47,8 @@ jobs:
 
             echo "==> Install dependencies (clean)"
             rm -rf node_modules .next
+            # Force remove any leftover directories
+            find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
             npm cache clean --force
             npm ci
 
