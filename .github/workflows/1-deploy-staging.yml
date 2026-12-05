@@ -47,16 +47,28 @@ jobs:
 
             echo "==> Stop PM2 first (releases file locks)"
             pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
+            # Wait for PM2 processes to fully stop
+            sleep 3
+
+            echo "==> Kill any remaining node processes for this app"
+            pkill -f "${{ secrets.STG_PM2_APP_NAME }}" || true
+            sleep 2
 
             echo "==> Install dependencies (clean)"
             # Aggressive cleanup with retries
-            for i in 1 2 3; do
+            for i in 1 2 3 4 5; do
               rm -rf node_modules .next
               find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
               [ ! -d "node_modules" ] && break
               echo "Retry $i: node_modules still exists, waiting..."
-              sleep 2
+              sleep 3
             done
+            # Final verification
+            if [ -d "node_modules" ]; then
+              echo "ERROR: node_modules still exists after cleanup attempts"
+              ls -la node_modules/ | head -20
+              exit 1
+            fi
             npm cache clean --force
             npm ci --prefer-offline
 
