@@ -45,15 +45,20 @@ jobs:
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Install dependencies (clean)"
-            rm -rf node_modules .next
-            # Force remove any leftover directories
-            find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
-            npm cache clean --force
-            npm ci
-
-            echo "==> Stop PM2 before build (releases .next/lock)"
+            echo "==> Stop PM2 first (releases file locks)"
             pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
+
+            echo "==> Install dependencies (clean)"
+            # Aggressive cleanup with retries
+            for i in 1 2 3; do
+              rm -rf node_modules .next
+              find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
+              [ ! -d "node_modules" ] && break
+              echo "Retry $i: node_modules still exists, waiting..."
+              sleep 2
+            done
+            npm cache clean --force
+            npm ci --prefer-offline
 
             echo "==> Build app"
             npm run build:versioned
