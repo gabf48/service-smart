@@ -50,7 +50,7 @@ jobs:
             rm -rf node_modules .next
             find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
             npm cache clean --force
-            npm ci --prefer-offline
+            npm ci
 
             echo "==> Build app (while current version serves traffic)"
             npm run build:versioned
