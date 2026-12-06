@@ -70,10 +70,10 @@ jobs:
             pm2 reload "$PM2_APP" --update-env
 
             echo "==> Wait for app to be ready"
-            sleep 5
+            sleep 10
 
             echo "==> Health check"
-            if curl -fsS http://localhost:3000/login; then
+            if curl -fsS http://localhost:3000/home; then
               echo "==> Health check PASSED"
               echo "==> Cleanup backup"
               rm -rf "$BACKUP_DIR"
