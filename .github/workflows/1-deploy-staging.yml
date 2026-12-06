@@ -14,7 +14,7 @@ on:
 
 jobs:
   deploy:
-    name: Deploy to Staging
+    name: Deploy to Staging (Zero-Downtime)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: staging
@@ -35,59 +35,58 @@ jobs:
           script: |
             set -e
 
-            cd ${{ secrets.STG_APP_DIR }}
+            APP_DIR="${{ secrets.STG_APP_DIR }}"
+            PM2_APP="${{ secrets.STG_PM2_APP_NAME }}"
+            BUILD_DIR="${APP_DIR}_build_$(date +%s)"
+            BACKUP_DIR="${APP_DIR}_backup_$(date +%s)"
 
-            echo "==> Fetch latest code"
-            git fetch origin
-            git reset --hard origin/${{ github.event.inputs.ref }}
+            echo "==> Fetch latest code to build directory"
+            git clone --depth 1 --branch ${{ github.event.inputs.ref }} https://github.com/gabf48/service-smart.git "$BUILD_DIR"
+            cd "$BUILD_DIR"
 
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Stop PM2 first (releases file locks)"
-            pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
-            # Wait for PM2 processes to fully stop
-            sleep 5
-
-            echo "==> Kill any remaining node processes for this app"
-            pkill -f "${{ secrets.STG_PM2_APP_NAME }}" || true
-            pkill -9 -f "${{ secrets.STG_PM2_APP_NAME }}" || true
-            # Also kill any node processes in the app directory
-            pkill -f "node.*${{ secrets.STG_APP_DIR }}" || true
-            sleep 3
-
             echo "==> Install dependencies (clean)"
-            # Aggressive cleanup with retries
-            for i in 1 2 3 4 5; do
-              rm -rf node_modules .next
-              find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
-              [ ! -d "node_modules" ] && break
-              echo "Retry $i: node_modules still exists, waiting..."
-              sleep 3
-            done
-            # Final verification
-            if [ -d "node_modules" ]; then
-              echo "ERROR: node_modules still exists after cleanup attempts"
-              ls -la node_modules/ | head -20
-              exit 1
-            fi
-            npm cache clean --force
             npm ci --prefer-offline
 
-            echo "==> Build app"
+            echo "==> Build app (in isolated directory, no PM2 file locks)"
             npm run build:versioned
 
-            echo "==> Start PM2 with updated env"
-            pm2 start ${{ secrets.STG_PM2_APP_NAME }} --update-env
+            echo "==> Verify build output"
+            [ -d ".next" ] || { echo "ERROR: .next not found"; exit 1; }
+            [ -d "node_modules" ] || { echo "ERROR: node_modules not found"; exit 1; }
+
+            echo "==> Atomic swap: backup current, move new into place"
+            cd /
+            mv "$APP_DIR" "$BACKUP_DIR"
+            mv "$BUILD_DIR" "$APP_DIR"
+
+            echo "==> Graceful reload PM2 (zero-downtime)"
+            cd "$APP_DIR"
+            pm2 reload "$PM2_APP" --update-env
 
             echo "==> Wait for app to be ready"
             sleep 5
 
-            echo "==> Verify PM2 process"
-            pm2 describe ${{ secrets.STG_PM2_APP_NAME }}
-
             echo "==> Health check"
-            curl -fsS http://localhost:3000/api/health || echo "Health check failed, checking PM2 logs..." && pm2 logs ${{ secrets.STG_PM2_APP_NAME }} --lines 50
+            if curl -fsS http://localhost:3000/api/health; then
+              echo "==> Health check PASSED"
+              echo "==> Cleanup backup"
+              rm -rf "$BACKUP_DIR"
+            else
+              echo "==> Health check FAILED - ROLLBACK"
+              pm2 stop "$PM2_APP" || true
+              rm -rf "$APP_DIR"
+              mv "$BACKUP_DIR" "$APP_DIR"
+              cd "$APP_DIR"
+              pm2 start "$PM2_APP" --update-env
+              echo "==> Rolled back to previous version"
+              exit 1
+            fi
+
+            echo "==> Verify PM2 process"
+            pm2 describe "$PM2_APP"
 
             echo "==> Deployed version:"
             git rev-parse --short HEAD
