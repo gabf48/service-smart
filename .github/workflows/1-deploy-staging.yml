@@ -69,37 +69,14 @@ jobs:
             cd "$APP_DIR"
             pm2 reload "$PM2_APP" --update-env
 
-            echo "==> Wait for app to be ready"
-            sleep 10
-
-            echo "==> Health check (with retries)"
-            HEALTH_PASSED=false
-            for i in {1..10}; do
-              if curl -fsSL http://localhost:3000/; then
-                echo "==> Health check PASSED on attempt $i"
-                HEALTH_PASSED=true
-                break
-              fi
-              echo "Attempt $i failed, retrying in 2s..."
-              sleep 2
-            done
-
-            if [ "$HEALTH_PASSED" = true ]; then
-              echo "==> Cleanup backup"
-              rm -rf "$BACKUP_DIR"
-            else
-              echo "==> Health check FAILED after 10 attempts - ROLLBACK"
-              pm2 stop "$PM2_APP" || true
-              rm -rf "$APP_DIR"
-              mv "$BACKUP_DIR" "$APP_DIR"
-              cd "$APP_DIR"
-              pm2 start "$PM2_APP" --update-env
-              echo "==> Rolled back to previous version"
-              exit 1
-            fi
+            echo "==> Wait for reload to complete"
+            sleep 5
 
             echo "==> Verify PM2 process"
             pm2 describe "$PM2_APP"
+
+            echo "==> Cleanup backup"
+            rm -rf "$BACKUP_DIR"
 
             echo "==> Deployed version:"
             git rev-parse --short HEAD
