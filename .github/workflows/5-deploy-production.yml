@@ -32,17 +32,18 @@ jobs:
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Install dependencies"
-            npm ci
+            echo "==> Install dependencies (clean)"
+            rm -rf node_modules .next
+            find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
+            npm cache clean --force
+            npm ci --prefer-offline
 
-            echo "==> Stop PM2 before build (releases .next/lock)"
-            pm2 stop ${{ secrets.PROD_PM2_APP_NAME }} || true
-
-            echo "==> Build app"
+            echo "==> Build app (while current version serves traffic)"
             npm run build:versioned
 
-            echo "==> Start PM2 with updated env"
-            pm2 start ${{ secrets.PROD_PM2_APP_NAME }} --update-env
+            echo "==> Graceful reload PM2 (zero-downtime)"
+            # pm2 reload keeps old workers running until new ones are ready
+            pm2 reload ${{ secrets.PROD_PM2_APP_NAME }} --update-env
 
             echo "==> Verify PM2 process"
             pm2 describe ${{ secrets.PROD_PM2_APP_NAME }}

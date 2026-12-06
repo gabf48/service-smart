@@ -45,38 +45,19 @@ jobs:
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Stop PM2 first (releases file locks)"
-            pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
-            # Wait for PM2 processes to fully stop
-            sleep 3
-
-            echo "==> Kill any remaining node processes for this app"
-            pkill -f "${{ secrets.STG_PM2_APP_NAME }}" || true
-            sleep 2
-
             echo "==> Install dependencies (clean)"
-            # Aggressive cleanup with retries
-            for i in 1 2 3 4 5; do
-              rm -rf node_modules .next
-              find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
-              [ ! -d "node_modules" ] && break
-              echo "Retry $i: node_modules still exists, waiting..."
-              sleep 3
-            done
-            # Final verification
-            if [ -d "node_modules" ]; then
-              echo "ERROR: node_modules still exists after cleanup attempts"
-              ls -la node_modules/ | head -20
-              exit 1
-            fi
+            # Clean install - no need to stop PM2 first for build
+            rm -rf node_modules .next
+            find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
             npm cache clean --force
             npm ci --prefer-offline
 
-            echo "==> Build app"
+            echo "==> Build app (while current version serves traffic)"
             npm run build:versioned
 
-            echo "==> Start PM2 with updated env"
-            pm2 start ${{ secrets.STG_PM2_APP_NAME }} --update-env
+            echo "==> Graceful reload PM2 (zero-downtime)"
+            # pm2 reload keeps old workers running until new ones are ready
+            pm2 reload ${{ secrets.STG_PM2_APP_NAME }} --update-env
 
             echo "==> Verify PM2 process"
             pm2 describe ${{ secrets.STG_PM2_APP_NAME }}
