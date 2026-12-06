@@ -11,7 +11,7 @@ on:
         options:
           - stg
           - main
-          - feature/cookies
+          - test/pm2-graceful-reload
 
 jobs:
   deploy:
