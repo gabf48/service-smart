@@ -44,6 +44,9 @@ jobs:
             git clone --depth 1 --branch ${{ github.event.inputs.ref }} https://github.com/gabf48/service-smart.git "$BUILD_DIR"
             cd "$BUILD_DIR"
 
+            echo "==> Copy environment from current app"
+            cp "$APP_DIR/.env" .env 2>/dev/null || echo "No .env found, using defaults"
+
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
