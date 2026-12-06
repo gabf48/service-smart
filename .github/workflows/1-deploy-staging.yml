@@ -48,11 +48,14 @@ jobs:
             echo "==> Stop PM2 first (releases file locks)"
             pm2 stop ${{ secrets.STG_PM2_APP_NAME }} || true
             # Wait for PM2 processes to fully stop
-            sleep 3
+            sleep 5
 
             echo "==> Kill any remaining node processes for this app"
             pkill -f "${{ secrets.STG_PM2_APP_NAME }}" || true
-            sleep 2
+            pkill -9 -f "${{ secrets.STG_PM2_APP_NAME }}" || true
+            # Also kill any node processes in the app directory
+            pkill -f "node.*${{ secrets.STG_APP_DIR }}" || true
+            sleep 3
 
             echo "==> Install dependencies (clean)"
             # Aggressive cleanup with retries
