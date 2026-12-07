@@ -2,6 +2,20 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
+  // 1) Canonical domain: force non-www + HTTPS (301 redirect)
+  const host = request.headers.get("host") || "";
+  const proto = request.headers.get("x-forwarded-proto") || "https";
+  const url = request.nextUrl.clone();
+
+  if (host.startsWith("www.")) {
+    url.host = host.replace("www.", "");
+    return NextResponse.redirect(url, 301);
+  }
+  if (proto === "http") {
+    url.protocol = "https:";
+    return NextResponse.redirect(url, 301);
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
