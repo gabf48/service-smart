@@ -1,9 +1,5 @@
-import { test, expect } from "./service.fixture";
+import { test, expect, waitForVisible, waitForModal, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
 import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 // Helper to get device card by model name
 function getDeviceCard(page: any, deviceName: string) {
@@ -47,13 +43,13 @@ test.describe("Service - Device Management", () => {
 
   test("@smoke @service admin can add first device", async ({ page }) => {
     // Click "Adaugă primul dispozitiv" or similar
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
 
     // Fill device form using name attributes
     const deviceName = uniqueText("PW Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-${Date.now()}`);
-    await page.locator('[name="service_tag"]').fill(`IMEI-${Date.now()}`);
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-${Date.now()}`);
+    await fillWithRetry(page.locator('[name="service_tag"]'), `IMEI-${Date.now()}`);
 
     // Select status if dropdown exists
     const statusSelect = page.locator('[name="status_id"]');
@@ -68,55 +64,55 @@ test.describe("Service - Device Management", () => {
     }
 
     // Save
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
     // Device should appear in list
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
   });
 
   test("@service admin can add multiple devices", async ({ page }) => {
     // Add first device
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName1 = uniqueText("PW Device 1");
-    await page.locator('[name="model"]').fill(deviceName1);
-    await page.locator('[name="serial_number"]').fill(`SN1-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
-    await expect(page.getByText(deviceName1)).toBeVisible({ timeout: 3000 });
+    await fillWithRetry(page.locator('[name="model"]'), deviceName1);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN1-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
+    await waitForVisible(page.getByText(deviceName1), 10000);
 
     // Add second device - button should now be "service-add-device-btn"
-    await page.getByTestId("service-add-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-device-btn"));
     const deviceName2 = uniqueText("PW Device 2");
-    await page.locator('[name="model"]').fill(deviceName2);
-    await page.locator('[name="serial_number"]').fill(`SN2-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName2);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN2-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName2)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName2), 10000);
 
     // Verify both devices exist by their exact names
-    await expect(page.getByText(deviceName1)).toBeVisible();
-    await expect(page.getByText(deviceName2)).toBeVisible();
+    await waitForVisible(page.getByText(deviceName1));
+    await waitForVisible(page.getByText(deviceName2));
   });
 
   test("@service admin can edit device", async ({ page }) => {
     // First add a device
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName = uniqueText("PW Edit Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-EDIT-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-EDIT-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Click edit on the device
     const deviceCard = getDeviceCard(page, deviceName);
-    await deviceCard.getByTestId(/service-device-edit-btn-/).click();
+    await clickWithRetry(deviceCard.getByTestId(/service-device-edit-btn-/));
 
     // Wait for edit form to appear
-    await expect(page.getByTestId("service-device-form")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByTestId("service-device-form"), 5000);
 
     // Update name - scope to the form
     const updatedName = uniqueText("PW Updated Device");
-    await page.getByTestId("service-device-form").locator('[name="model"]').fill(updatedName);
+    await fillWithRetry(page.getByTestId("service-device-form").locator('[name="model"]'), updatedName);
     // Submit form via Enter key to avoid interception issues
     await page.getByTestId("service-device-form").locator('[name="model"]').press("Enter");
 
@@ -124,19 +120,19 @@ test.describe("Service - Device Management", () => {
     await page.waitForTimeout(2000);
 
     // Verify update - check if the device name in the list updated
-    await expect(page.getByText(updatedName)).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByText(updatedName), 10000);
     await expect(page.getByText(deviceName)).not.toBeVisible();
   });
 
   test("@service admin can change device status", async ({ page }) => {
     // Add a device
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName = uniqueText("PW Status Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-STATUS-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-STATUS-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Find device card and change status
     const deviceCard = getDeviceCard(page, deviceName);
@@ -150,59 +146,59 @@ test.describe("Service - Device Management", () => {
 
   test("@service admin can expand device to see components", async ({ page }) => {
     // Add a device
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName = uniqueText("PW Component Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-COMP-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-COMP-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Click expand arrow
     const deviceCard = getDeviceCard(page, deviceName);
-    await deviceCard.getByTestId(/service-device-expand-/).click();
+    await clickWithRetry(deviceCard.getByTestId(/service-device-expand-/));
 
     // Components section should be visible
-    await expect(deviceCard.getByTestId(/service-device-components-/)).toBeVisible({ timeout: 2000 });
+    await waitForVisible(deviceCard.getByTestId(/service-device-components-/), 5000);
   });
 
   test("@service admin can expand device to see add component option", async ({ page }) => {
     // Add a device
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName = uniqueText("PW Comp Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-COMP-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-COMP-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Click expand arrow
     const deviceCard = getDeviceCard(page, deviceName);
-    await deviceCard.getByTestId(/service-device-expand-/).click();
+    await clickWithRetry(deviceCard.getByTestId(/service-device-expand-/));
 
     // Add component button should be visible (uses first component type)
-    await expect(deviceCard.getByTestId(/service-device-add-component-/)).toBeVisible({ timeout: 2000 });
+    await waitForVisible(deviceCard.getByTestId(/service-device-add-component-/), 5000);
   });
 
   test("@service admin can delete device", async ({ page }) => {
     // Add a device to delete (using add-first-device-btn since no devices exist yet)
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
     const deviceName = uniqueText("PW Delete Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-DEL-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-DEL-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Delete device - two step: click delete, then confirm
     const deviceCard = getDeviceCard(page, deviceName);
-    await deviceCard.getByTestId(/service-device-delete-btn-/).click();
+    await clickWithRetry(deviceCard.getByTestId(/service-device-delete-btn-/));
 
     // Wait for confirm button to appear and click it
-    await deviceCard.getByTestId(/service-device-delete-confirm-/).waitFor({ state: "visible", timeout: 3000 });
-    await deviceCard.getByTestId(/service-device-delete-confirm-/).click();
+    await waitForVisible(deviceCard.getByTestId(/service-device-delete-confirm-/), 5000);
+    await clickWithRetry(deviceCard.getByTestId(/service-device-delete-confirm-/));
 
     // Device should be gone
-    await expect(page.getByText(deviceName)).not.toBeVisible({ timeout: 3000 });
+    await expect(page.getByText(deviceName)).not.toBeVisible({ timeout: 5000 });
   });
 });

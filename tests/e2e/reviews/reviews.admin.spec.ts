@@ -1,18 +1,14 @@
-import { test, expect } from "./admin.fixture";
+import { test, expect, waitForVisible, clickWithRetry, uniqueText } from "./admin.fixture";
 import { createReviewViaUi } from "../utils/createReviewViaUi";
 import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 test.describe("Admin reviews moderation", () => {
   test("@smoke @admin admin can open reviews dashboard", async ({ page }) => {
     await page.goto("/dashboard/admin/reviews");
 
-    await expect(page.getByTestId("admin-reviews-page")).toBeVisible();
-    await expect(page.getByTestId("admin-reviews-header")).toBeVisible();
+    await waitForVisible(page.getByTestId("admin-reviews-page"));
+    await waitForVisible(page.getByTestId("admin-reviews-header"));
   });
 
   test.beforeAll(async () => {
@@ -29,11 +25,11 @@ test.afterAll(async () => {
     const approvedTab = page.getByTestId("admin-reviews-tab-approved");
     const pendingTab = page.getByTestId("admin-reviews-tab-pending");
 
-    await expect(approvedTab).toBeVisible();
-    await expect(pendingTab).toBeVisible();
+    await waitForVisible(approvedTab);
+    await waitForVisible(pendingTab);
 
-    await approvedTab.click();
-    await pendingTab.click();
+    await clickWithRetry(approvedTab);
+    await clickWithRetry(pendingTab);
   });
 
   test("@regression @admin admin can approve newly created review", async ({ browser, page }) => {

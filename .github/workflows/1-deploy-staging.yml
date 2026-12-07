@@ -7,10 +7,7 @@ on:
         description: "Branch to deploy to staging"
         required: true
         default: "stg"
-        type: choice
-        options:
-          - stg
-          - main
+        type: string
 
 jobs:
   deploy:

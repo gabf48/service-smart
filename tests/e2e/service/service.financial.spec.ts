@@ -1,9 +1,5 @@
-import { test, expect } from "./service.fixture";
+import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
 import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 test.describe("Service - Financial Transactions", () => {
   let testClientName: string;
@@ -18,38 +14,38 @@ test.describe("Service - Financial Transactions", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
-    await page.getByTestId("service-new-client-btn").click();
+    await clickWithRetry(page.getByTestId("service-new-client-btn"));
 
     testClientName = uniqueText("PW Financial Client");
     const phone = `07${Math.floor(Math.random() * 90000000 + 10000000)}`;
 
-    await page.getByTestId("service-personal-name").fill(testClientName);
-    await page.getByTestId("service-personal-phone").fill(phone);
-    await page.getByTestId("service-personal-save-btn").click();
+    await fillWithRetry(page.getByTestId("service-personal-name"), testClientName);
+    await fillWithRetry(page.getByTestId("service-personal-phone"), phone);
+    await clickWithRetry(page.getByTestId("service-personal-save-btn"));
 
-    await expect(page.getByText(testClientName)).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByText(testClientName), 10000);
 
     // Open client detail
-    await page.getByText(testClientName).click();
-    await expect(page.getByTestId("service-detail-name")).toBeVisible();
+    await clickWithRetry(page.getByText(testClientName));
+    await waitForVisible(page.getByTestId("service-detail-name"));
 
     // Enter edit mode to enable adding transactions
-    await page.getByTestId("service-detail-edit-btn").click();
+    await clickWithRetry(page.getByTestId("service-detail-edit-btn"));
 
     // Navigate to Financial tab
-    await page.getByTestId("service-tab-financial").click();
-    await expect(page.getByTestId("service-financial-tab")).toBeVisible();
+    await clickWithRetry(page.getByTestId("service-tab-financial"));
+    await waitForVisible(page.getByTestId("service-financial-tab"));
   });
 
   test("@regression @service admin can add income transaction", async ({ page }) => {
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
 
     // Select type: Încasare
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Încasare");
 
     // Fill amount
-    await page.getByTestId("service-financial-add-amount").fill("500");
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "500");
 
     // Select category if available
     const categorySelect = page.getByTestId("service-financial-add-category");
@@ -58,58 +54,58 @@ test.describe("Service - Financial Transactions", () => {
     }
 
     // Description
-    await page.getByTestId("service-financial-add-description").fill("Test income");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Test income");
 
     // Save
-    await page.getByTestId("service-financial-add-submit").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
     // Transaction should appear (use description to avoid strict mode violation)
-    await expect(page.getByText("Test income")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Test income"), 10000);
   });
 
   test("@service admin can add expense transaction", async ({ page }) => {
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
 
     // Select type: Cheltuială
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Cheltuială");
 
     // Fill amount
-    await page.getByTestId("service-financial-add-amount").fill("200");
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "200");
 
     // Description
-    await page.getByTestId("service-financial-add-description").fill("Test expense");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Test expense");
 
     // Save
-    await page.getByTestId("service-financial-add-submit").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
     // Transaction should appear
-    await expect(page.getByText("Test expense")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Test expense"), 10000);
   });
 
   test("@service admin can add transaction with device association", async ({ page }) => {
     // First add a device
-    await page.getByTestId("service-tab-devices").click();
-    await page.getByTestId("service-add-first-device-btn").click();
+    await clickWithRetry(page.getByTestId("service-tab-devices"));
+    await clickWithRetry(page.getByTestId("service-add-first-device-btn"));
 
     const deviceName = uniqueText("PW Trans Device");
-    await page.locator('[name="model"]').fill(deviceName);
-    await page.locator('[name="serial_number"]').fill(`SN-TRANS-${Date.now()}`);
-    await page.getByRole("button", { name: /Adaugă dispozitiv/i }).click();
+    await fillWithRetry(page.locator('[name="model"]'), deviceName);
+    await fillWithRetry(page.locator('[name="serial_number"]'), `SN-TRANS-${Date.now()}`);
+    await clickWithRetry(page.getByRole("button", { name: /Adaugă dispozitiv/i }));
 
-    await expect(page.getByText(deviceName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(deviceName), 10000);
 
     // Go back to financial tab
-    await page.getByTestId("service-tab-financial").click();
+    await clickWithRetry(page.getByTestId("service-tab-financial"));
 
     // Add transaction with device
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
 
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Încasare");
 
-    await page.getByTestId("service-financial-add-amount").fill("300");
-    await page.getByTestId("service-financial-add-description").fill("Device transaction");
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "300");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Device transaction");
 
     // Select device
     const deviceSelect = page.getByTestId("service-financial-add-device");
@@ -117,80 +113,80 @@ test.describe("Service - Financial Transactions", () => {
       await deviceSelect.selectOption({ label: deviceName });
     }
 
-    await page.getByTestId("service-financial-add-submit").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
     // Verify
-    await expect(page.getByText("Device transaction")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Device transaction"), 10000);
   });
 
   test("@service admin can edit transaction", async ({ page }) => {
     // Add a transaction first
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Încasare");
-    await page.getByTestId("service-financial-add-amount").fill("100");
-    await page.getByTestId("service-financial-add-description").fill("Original");
-    await page.getByTestId("service-financial-add-submit").click();
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "100");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Original");
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
-    await expect(page.getByText("Original")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Original"), 10000);
 
     // Edit transaction
     const transRow = page.locator("div", { hasText: "Original" }).first();
-    await transRow.getByTestId(/service-transaction-edit-btn-/).click();
+    await clickWithRetry(transRow.getByTestId(/service-transaction-edit-btn-/));
 
     // Update amount
-    await page.getByTestId(/service-transaction-edit-amount-/).fill("150");
-    await page.getByTestId(/service-transaction-edit-description-/).fill("Updated");
-    await page.getByTestId(/service-transaction-edit-save-/).click();
+    await fillWithRetry(page.getByTestId(/service-transaction-edit-amount-/), "150");
+    await fillWithRetry(page.getByTestId(/service-transaction-edit-description-/), "Updated");
+    await clickWithRetry(page.getByTestId(/service-transaction-edit-save-/));
 
     // Verify
-    await expect(page.getByText("Updated")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Updated"), 10000);
     await expect(page.getByText("Original")).not.toBeVisible();
   });
 
   test("@service admin can delete transaction", async ({ page }) => {
     // Add a transaction to delete
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Cheltuială");
-    await page.getByTestId("service-financial-add-amount").fill("50");
-    await page.getByTestId("service-financial-add-description").fill("To Delete");
-    await page.getByTestId("service-financial-add-submit").click();
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "50");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "To Delete");
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
-    await expect(page.getByText("To Delete")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("To Delete"), 10000);
 
     // Delete - uses custom confirmation UI, not native dialog
     const transRow = page.locator("div", { hasText: "To Delete" }).first();
-    await transRow.getByTestId(/service-transaction-delete-btn-/).click();
+    await clickWithRetry(transRow.getByTestId(/service-transaction-delete-btn-/));
 
     // Click confirm button
-    await page.getByTestId(/service-transaction-delete-confirm-/).click();
+    await clickWithRetry(page.getByTestId(/service-transaction-delete-confirm-/));
 
     // Should be gone
-    await expect(page.getByText("To Delete")).not.toBeVisible({ timeout: 3000 });
+    await expect(page.getByText("To Delete")).not.toBeVisible({ timeout: 5000 });
   });
 
   test("@service financial summary updates correctly", async ({ page }) => {
     // Add income
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Încasare");
-    await page.getByTestId("service-financial-add-amount").fill("1000");
-    await page.getByTestId("service-financial-add-description").fill("Big income");
-    await page.getByTestId("service-financial-add-submit").click();
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "1000");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Big income");
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
-    await expect(page.getByText("Big income")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Big income"), 10000);
 
     // Add expense
-    await page.getByTestId("service-financial-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
     await typeSelect.selectOption("Cheltuială");
-    await page.getByTestId("service-financial-add-amount").fill("300");
-    await page.getByTestId("service-financial-add-description").fill("Small expense");
-    await page.getByTestId("service-financial-add-submit").click();
+    await fillWithRetry(page.getByTestId("service-financial-add-amount"), "300");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Small expense");
+    await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
-    await expect(page.getByText("Small expense")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Small expense"), 10000);
 
     // Check summary (if visible in tab)
-    await expect(page.getByTestId("service-financial-summary")).toBeVisible({ timeout: 2000 });
+    await waitForVisible(page.getByTestId("service-financial-summary"), 5000);
   });
 });

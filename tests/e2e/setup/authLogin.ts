@@ -78,3 +78,29 @@ export async function loginAndStoreState({
 
   fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
 }
+
+/**
+ * Inject cookie consent into localStorage for existing auth state.
+ * Use this when tests need cookie consent but auth state was created without it.
+ */
+export async function injectCookieConsent(page: Page) {
+  await page.evaluate((consent) => {
+    localStorage.setItem("cookie-consent", JSON.stringify(consent));
+  }, getFullConsent());
+}
+
+/**
+ * Check if cookie consent is already in localStorage
+ */
+export async function hasCookieConsent(page: Page): Promise<boolean> {
+  return await page.evaluate(() => {
+    const consent = localStorage.getItem("cookie-consent");
+    if (!consent) return false;
+    try {
+      const parsed = JSON.parse(consent);
+      return parsed.necessary === true;
+    } catch {
+      return false;
+    }
+  });
+}
