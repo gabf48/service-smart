@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   icons: {
     icon: "/logo1.png",
   },
+  metadataBase: new URL("https://service-smart.ro"),
   other: {
     profitshareid: "27b26e6a279d37946a63ab65de8bf485",
   },
