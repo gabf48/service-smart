@@ -6,3 +6,6 @@ export const test = base.extend({
 });
 
 export { expect };
+
+// Re-export test helpers for convenience
+export * from "../utils/testHelpers";

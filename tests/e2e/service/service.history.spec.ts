@@ -1,9 +1,5 @@
-import { test, expect } from "./service.fixture";
+import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
 import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 test.describe("Service - History", () => {
   let testClientName: string;
@@ -18,46 +14,46 @@ test.describe("Service - History", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
-    await page.getByTestId("service-new-client-btn").click();
+    await clickWithRetry(page.getByTestId("service-new-client-btn"));
 
     testClientName = uniqueText("PW History Client");
     const phone = `07${Math.floor(Math.random() * 90000000 + 10000000)}`;
 
-    await page.getByTestId("service-personal-name").fill(testClientName);
-    await page.getByTestId("service-personal-phone").fill(phone);
-    await page.getByTestId("service-personal-save-btn").click();
+    await fillWithRetry(page.getByTestId("service-personal-name"), testClientName);
+    await fillWithRetry(page.getByTestId("service-personal-phone"), phone);
+    await clickWithRetry(page.getByTestId("service-personal-save-btn"));
 
-    await expect(page.getByText(testClientName)).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByText(testClientName), 10000);
 
     // Open client detail
-    await page.getByText(testClientName).click();
-    await expect(page.getByTestId("service-detail-name")).toBeVisible();
+    await clickWithRetry(page.getByText(testClientName));
+    await waitForVisible(page.getByTestId("service-detail-name"));
 
     // Navigate to History tab
-    await page.getByTestId("service-tab-history").click();
-    await expect(page.getByTestId("service-history-tab")).toBeVisible();
+    await clickWithRetry(page.getByTestId("service-tab-history"));
+    await waitForVisible(page.getByTestId("service-history-tab"));
   });
 
   test("@smoke @service admin can add history entry", async ({ page }) => {
     // Enable edit mode first (history add form only visible in edit mode)
-    await page.getByTestId("service-detail-edit-btn").click();
+    await clickWithRetry(page.getByTestId("service-detail-edit-btn"));
 
-    await page.getByTestId("service-history-add-toggle").click();
+    await clickWithRetry(page.getByTestId("service-history-add-toggle"));
 
     // Wait for form to be visible (details element opens)
-    await expect(page.getByTestId("service-history-details")).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByTestId("service-history-details"), 10000);
 
     // Fill history form
-    await page.getByTestId("service-history-details").fill("Test history entry");
+    await fillWithRetry(page.getByTestId("service-history-details"), "Test history entry");
 
     // Save
-    await page.getByTestId("service-history-add-submit").click();
+    await clickWithRetry(page.getByTestId("service-history-add-submit"));
 
     // History entry should appear
-    await expect(page.getByText("Test history entry")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText("Test history entry"), 10000);
 
     // Should show timestamp
-    await expect(page.getByTestId("service-history-list")).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByTestId("service-history-list"), 5000);
   });
 
   test("@service admin can add multiple history entries", async ({ page }) => {

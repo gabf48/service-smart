@@ -1,20 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
-
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
+import { waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./admin.fixture";
 
 test.describe("Guest reviews", () => {
   test("@regression @guest guest can open review modal", async ({ page }) => {
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
-    await expect(page.getByTestId("review-modal")).toBeVisible();
-    await expect(page.getByTestId("review-modal-title")).toBeVisible();
+    await waitForVisible(page.getByTestId("review-modal"));
+    await waitForVisible(page.getByTestId("review-modal-title"));
   });
 
 test.beforeAll(async () => {
@@ -28,21 +24,24 @@ test.afterAll(async () => {
   test("@regression @guest guest sees validation for empty review", async ({ page }) => {
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
+    await waitForVisible(page.getByTestId("review-submit"));
     await expect(page.getByTestId("review-submit")).toBeDisabled();
+    await waitForVisible(page.getByTestId("review-comment-helper"));
     await expect(page.getByTestId("review-comment-helper")).toContainText("obligatoriu");
   });
 
   test("@regression @guest guest can change rating", async ({ page }) => {
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
-    await page.getByTestId("review-star-3").click();
+    await clickWithRetry(page.getByTestId("review-star-3"));
+    await waitForVisible(page.getByTestId("review-rating-value"));
     await expect(page.getByTestId("review-rating-value")).toContainText("3/5");
 
-    await page.getByTestId("review-star-5").click();
+    await clickWithRetry(page.getByTestId("review-star-5"));
     await expect(page.getByTestId("review-rating-value")).toContainText("5/5");
   });
 
@@ -52,41 +51,44 @@ test.afterAll(async () => {
 
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
-    await page.getByTestId("review-star-5").click();
-    await page.getByTestId("review-input-name").fill(name);
-    await page.getByTestId("review-input-comment").fill(comment);
+    await clickWithRetry(page.getByTestId("review-star-5"));
+    await fillWithRetry(page.getByTestId("review-input-name"), name);
+    await fillWithRetry(page.getByTestId("review-input-comment"), comment);
 
+    await waitForVisible(page.getByTestId("review-submit"));
     await expect(page.getByTestId("review-submit")).toBeEnabled();
 
-    await page.getByTestId("review-submit").click();
+    await clickWithRetry(page.getByTestId("review-submit"));
 
     await expect(page.getByTestId("review-modal")).not.toBeVisible();
-    await expect(page.getByTestId("reviews-page-notice")).toBeVisible();
+    await waitForVisible(page.getByTestId("reviews-page-notice"));
     await expect(page.getByTestId("reviews-page-notice-text")).toContainText("Mulțumim");
   });
 
   test("@regression @guest guest can submit with default rating (no star click)", async ({ page }) => {
   await page.goto("/reviews");
 
-  await page.getByTestId("reviews-open-modal").click();
+  await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
+  await waitForVisible(page.getByTestId("review-rating-value"));
   await expect(page.getByTestId("review-rating-value")).toContainText("5/5");
 
-  await page.getByTestId("review-input-name").fill("Playwright Guest");
-  await page.getByTestId("review-input-comment").fill("Test comment");
+  await fillWithRetry(page.getByTestId("review-input-name"), "Playwright Guest");
+  await fillWithRetry(page.getByTestId("review-input-comment"), "Test comment");
 
+  await waitForVisible(page.getByTestId("review-submit"));
   await expect(page.getByTestId("review-submit")).toBeEnabled();
 });
 
   test("@regression @guest guest can close review modal", async ({ page }) => {
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
-    await expect(page.getByTestId("review-modal")).toBeVisible();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
+    await waitForVisible(page.getByTestId("review-modal"));
 
-    await page.getByTestId("review-modal-close").click();
+    await clickWithRetry(page.getByTestId("review-modal-close"));
 
     await expect(page.getByTestId("review-modal")).toHaveCount(0);
   });
@@ -94,10 +96,11 @@ test.afterAll(async () => {
   test("@regression @guest guest can update comment counter", async ({ page }) => {
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
-    await page.getByTestId("review-input-comment").fill("abcde");
+    await fillWithRetry(page.getByTestId("review-input-comment"), "abcde");
 
+    await waitForVisible(page.getByTestId("review-comment-counter"));
     await expect(page.getByTestId("review-comment-counter")).toContainText("5/");
   });
 
@@ -106,14 +109,14 @@ test.afterAll(async () => {
 
     await page.goto("/reviews");
 
-    await page.getByTestId("reviews-open-modal").click();
+    await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     await page.getByTestId("review-input-files").setInputFiles(imagePath);
 
-    await expect(page.getByTestId("review-files-previews")).toBeVisible();
+    await waitForVisible(page.getByTestId("review-files-previews"));
     await expect(page.getByTestId("review-preview-item")).toHaveCount(1);
 
-    await page.getByTestId("review-preview-remove").click();
+    await clickWithRetry(page.getByTestId("review-preview-remove"));
 
     await expect(page.getByTestId("review-preview-item")).toHaveCount(0);
   });
@@ -121,7 +124,7 @@ test.afterAll(async () => {
 
 test("@regression @guest guest cannot exceed max files", async ({ page }) => {
   await page.goto("/reviews");
-  await page.getByTestId("reviews-open-modal").click();
+  await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
   const files = [
     path.resolve("tests/fixtures/test-image-1.jpg"),
@@ -144,7 +147,7 @@ test("@regression @guest guest cannot exceed max files", async ({ page }) => {
 
 test("@regression @guest guest can preview multiple images", async ({ page }) => {
   await page.goto("/reviews");
-  await page.getByTestId("reviews-open-modal").click();
+  await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
   await page.getByTestId("review-input-files").setInputFiles([
     path.resolve("tests/fixtures/test-image-1.jpg"),

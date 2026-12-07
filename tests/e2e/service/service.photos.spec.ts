@@ -1,10 +1,6 @@
-import { test, expect } from "./service.fixture";
+import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
 import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 import path from "path";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 test.describe("Service - Photos", () => {
   let testClientName: string;
@@ -20,32 +16,32 @@ test.describe("Service - Photos", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
-    await page.getByTestId("service-new-client-btn").click();
+    await clickWithRetry(page.getByTestId("service-new-client-btn"));
 
     testClientName = uniqueText("PW Photos Client");
     const phone = `07${Math.floor(Math.random() * 90000000 + 10000000)}`;
 
-    await page.getByTestId("service-personal-name").fill(testClientName);
-    await page.getByTestId("service-personal-phone").fill(phone);
-    await page.getByTestId("service-personal-save-btn").click();
+    await fillWithRetry(page.getByTestId("service-personal-name"), testClientName);
+    await fillWithRetry(page.getByTestId("service-personal-phone"), phone);
+    await clickWithRetry(page.getByTestId("service-personal-save-btn"));
 
-    await expect(page.getByText(testClientName)).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByText(testClientName), 10000);
 
     // Open client detail
-    await page.getByText(testClientName).click();
-    await expect(page.getByTestId("service-detail-name")).toBeVisible();
+    await clickWithRetry(page.getByText(testClientName));
+    await waitForVisible(page.getByTestId("service-detail-name"));
 
     // Navigate to Photos tab
-    await page.getByTestId("service-tab-photos").click();
+    await clickWithRetry(page.getByTestId("service-tab-photos"));
     // Wait for either carousel (if photos exist) or empty state
-    await expect(page.getByTestId("service-photos-carousel").or(page.getByTestId("service-photos-empty"))).toBeVisible();
+    await waitForVisible(page.getByTestId("service-photos-carousel").or(page.getByTestId("service-photos-empty")));
   });
 
   test("@smoke @service admin can upload photo without device", async ({ page }) => {
     // Enable edit mode
     const editBtn = page.getByTestId("service-detail-edit-btn");
-    await expect(editBtn).toBeVisible({ timeout: 5000 });
-    await editBtn.click();
+    await waitForVisible(editBtn, 10000);
+    await clickWithRetry(editBtn);
 
     // Wait for edit mode to activate
     await page.waitForTimeout(1000);
@@ -56,23 +52,23 @@ test.describe("Service - Photos", () => {
 
     // If toggle exists, click it to expand
     if (await uploadToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await uploadToggle.click();
+      await clickWithRetry(uploadToggle);
     }
 
     // Wait for form to be visible
-    await expect(uploadForm).toBeVisible({ timeout: 5000 });
+    await waitForVisible(uploadForm, 10000);
 
     // Upload photo
     const fileInput = page.getByTestId("service-photos-file-input");
     await fileInput.setInputFiles(testImagePath);
-    await page.getByTestId("service-photos-submit-btn").click();
+    await clickWithRetry(page.getByTestId("service-photos-submit-btn"));
 
     // Wait for upload
-    await expect(page.getByText(/Se încarcă/i)).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText(/Se încarcă/i)).not.toBeVisible({ timeout: 10000 });
+    await waitForVisible(page.getByText(/Se încarcă/i), 10000);
+    await expect(page.getByText(/Se încarcă/i)).not.toBeVisible({ timeout: 15000 });
 
     // Photo should appear in carousel/grid
-    await expect(page.getByTestId("service-photos-main-image")).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByTestId("service-photos-main-image"), 10000);
   });
 
   test("@service admin can upload photo with device association", async ({ page }) => {

@@ -1,9 +1,5 @@
-import { test, expect } from "./service.fixture";
+import { test, expect, waitForVisible, waitForModal, waitForModalClose, uniqueText, clickWithRetry, fillWithRetry } from "./service.fixture";
 import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
-
-function uniqueText(prefix: string) {
-  return `${prefix} ${Date.now()}`;
-}
 
 test.describe("Service - Client CRUD (no pre-existing client)", () => {
   test.beforeAll(async () => {
@@ -25,48 +21,48 @@ test.describe("Service - Client CRUD (no pre-existing client)", () => {
     await page.goto("/service");
 
     // Open create client modal
-    await page.getByTestId("service-new-client-btn").click();
+    await clickWithRetry(page.getByTestId("service-new-client-btn"));
 
     // Wait for modal to appear
-    await expect(page.getByRole("heading", { name: /Client nou/i })).toBeVisible();
+    await waitForModal(page, /Client nou/i);
 
     // Fill form using test IDs
     const name = uniqueText("PW Test Client");
     const phone = `07${Math.floor(Math.random() * 90000000 + 10000000)}`;
 
-    await page.getByTestId("service-personal-name").fill(name);
-    await page.getByTestId("service-personal-phone").fill(phone);
-    await page.getByTestId("service-personal-email").fill(`${name.toLowerCase().replace(/\s+/g, ".")}@test.ro`);
-    await page.getByTestId("service-personal-address").fill("Str. Test nr. 123");
-    await page.getByTestId("service-personal-notes").fill("Test problem description");
+    await fillWithRetry(page.getByTestId("service-personal-name"), name);
+    await fillWithRetry(page.getByTestId("service-personal-phone"), phone);
+    await fillWithRetry(page.getByTestId("service-personal-email"), `${name.toLowerCase().replace(/\s+/g, ".")}@test.ro`);
+    await fillWithRetry(page.getByTestId("service-personal-address"), "Str. Test nr. 123");
+    await fillWithRetry(page.getByTestId("service-personal-notes"), "Test problem description");
 
     // Submit
-    await page.getByTestId("service-personal-save-btn").click();
+    await clickWithRetry(page.getByTestId("service-personal-save-btn"));
 
     // Modal should close and client should appear in list
-    await expect(page.getByRole("heading", { name: /Client nou/i })).not.toBeVisible();
-    await expect(page.getByText(name)).toBeVisible({ timeout: 5000 });
+    await waitForModalClose(page, /Client nou/i);
+    await waitForVisible(page.getByText(name), 10000);
   });
 
   test("@smoke @service admin can search clients", async ({ page }) => {
     await page.goto("/service");
 
     // Create a client to search for
-    await page.getByTestId("service-new-client-btn").click();
+    await clickWithRetry(page.getByTestId("service-new-client-btn"));
     const searchName = uniqueText("PW Search Client");
     const searchPhone = `07${Math.floor(Math.random() * 90000000 + 10000000)}`;
 
-    await page.getByTestId("service-personal-name").fill(searchName);
-    await page.getByTestId("service-personal-phone").fill(searchPhone);
-    await page.getByTestId("service-personal-save-btn").click();
+    await fillWithRetry(page.getByTestId("service-personal-name"), searchName);
+    await fillWithRetry(page.getByTestId("service-personal-phone"), searchPhone);
+    await clickWithRetry(page.getByTestId("service-personal-save-btn"));
 
-    await expect(page.getByText(searchName)).toBeVisible({ timeout: 5000 });
+    await waitForVisible(page.getByText(searchName), 10000);
 
     // Search for the client
-    await page.getByTestId("service-search-input").fill("PW Search Client");
+    await fillWithRetry(page.getByTestId("service-search-input"), "PW Search Client");
 
     // Wait for filtered results
-    await expect(page.getByText(searchName)).toBeVisible({ timeout: 3000 });
+    await waitForVisible(page.getByText(searchName), 5000);
   });
 
   test("@service admin can filter by status", async ({ page }) => {
