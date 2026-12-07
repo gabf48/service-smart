@@ -48,6 +48,27 @@ jobs:
             echo "==> Verify PM2 process"
             pm2 describe ${{ secrets.PROD_PM2_APP_NAME }}
 
+            echo "==> Configure nginx www -> non-www redirect"
+            # Add www redirect to existing server block if not present
+            if ! grep -q "server_name www.service-smart.ro" /etc/nginx/sites-available/service-smart.ro; then
+              sudo sed -i '/server_name service-smart.ro;/a\    server_name www.service-smart.ro;' /etc/nginx/sites-available/service-smart.ro
+            fi
+            # Ensure www server block exists for redirect
+            if ! grep -q "server_name www.service-smart.ro.*return 301" /etc/nginx/sites-available/service-smart.ro; then
+              sudo tee -a /etc/nginx/sites-available/service-smart.ro > /dev/null <<'NGINX_WWW'
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.service-smart.ro;
+    ssl_certificate /etc/letsencrypt/live/service-smart.ro/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/service-smart.ro/privkey.pem;
+    return 301 https://service-smart.ro$request_uri;
+}
+NGINX_WWW
+            fi
+            sudo nginx -t && sudo systemctl reload nginx
+
             echo "==> Deployed version:"
             git rev-parse --short HEAD
 
