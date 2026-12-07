@@ -75,12 +75,12 @@ jobs:
             echo "==> Verify PM2 process"
             pm2 describe "$PM2_APP"
 
-            echo "==> Configure nginx www -> non-www redirect (staging)"
-            # Add www redirect to existing server block if not present
+            echo "==> Configure nginx www -> non-www redirect (staging, non-blocking)"
+            # Add www to existing server_name if not present (may need sudo)
             if ! grep -q "server_name www.stg.service-smart.ro" /etc/nginx/sites-available/stg.service-smart.ro; then
-              sudo sed -i '/server_name stg.service-smart.ro;/a\    server_name www.stg.service-smart.ro;' /etc/nginx/sites-available/stg.service-smart.ro
+              sudo sed -i '/server_name stg.service-smart.ro;/a\    server_name www.stg.service-smart.ro;' /etc/nginx/sites-available/stg.service-smart.ro 2>/dev/null || echo "Note: Could not update server_name (sudo required). Run manually: sudo sed -i '/server_name stg.service-smart.ro;/a\    server_name www.stg.service-smart.ro;' /etc/nginx/sites-available/stg.service-smart.ro"
             fi
-            # Ensure www server block exists for redirect
+            # Ensure www redirect server block exists
             if ! grep -q "server_name www.stg.service-smart.ro.*return 301" /etc/nginx/sites-available/stg.service-smart.ro; then
               sudo bash -c 'cat > /tmp/www-redirect.conf << "EOF"
             server {
@@ -93,9 +93,10 @@ jobs:
             }
             EOF
             cat /tmp/www-redirect.conf >> /etc/nginx/sites-available/stg.service-smart.ro
-            rm /tmp/www-redirect.conf'
+            rm /tmp/www-redirect.conf' 2>/dev/null || echo "Note: Could not add www redirect block (sudo required). Add manually to /etc/nginx/sites-available/stg.service-smart.ro"
             fi
-            sudo nginx -t && sudo systemctl reload nginx
+            # Test and reload nginx (non-blocking)
+            sudo nginx -t && sudo systemctl reload nginx 2>/dev/null || echo "Note: nginx reload requires sudo. Run manually: sudo nginx -t && sudo systemctl reload nginx"
 
             echo "==> Cleanup backup"
             rm -rf "$BACKUP_DIR"

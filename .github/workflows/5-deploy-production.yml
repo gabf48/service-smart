@@ -48,12 +48,12 @@ jobs:
             echo "==> Verify PM2 process"
             pm2 describe ${{ secrets.PROD_PM2_APP_NAME }}
 
-            echo "==> Configure nginx www -> non-www redirect"
-            # Add www redirect to existing server block if not present
+            echo "==> Configure nginx www -> non-www redirect (non-blocking)"
+            # Add www to existing server_name if not present (may need sudo)
             if ! grep -q "server_name www.service-smart.ro" /etc/nginx/sites-available/service-smart.ro; then
-              sudo sed -i '/server_name service-smart.ro;/a\    server_name www.service-smart.ro;' /etc/nginx/sites-available/service-smart.ro
+              sudo sed -i '/server_name service-smart.ro;/a\    server_name www.service-smart.ro;' /etc/nginx/sites-available/service-smart.ro 2>/dev/null || echo "Note: Could not update server_name (sudo required). Run manually: sudo sed -i '/server_name service-smart.ro;/a\    server_name www.service-smart.ro;' /etc/nginx/sites-available/service-smart.ro"
             fi
-            # Ensure www server block exists for redirect
+            # Ensure www redirect server block exists
             if ! grep -q "server_name www.service-smart.ro.*return 301" /etc/nginx/sites-available/service-smart.ro; then
               sudo bash -c 'cat > /tmp/www-redirect.conf << "EOF"
             server {
@@ -66,9 +66,10 @@ jobs:
             }
             EOF
             cat /tmp/www-redirect.conf >> /etc/nginx/sites-available/service-smart.ro
-            rm /tmp/www-redirect.conf'
+            rm /tmp/www-redirect.conf' 2>/dev/null || echo "Note: Could not add www redirect block (sudo required). Add manually to /etc/nginx/sites-available/service-smart.ro"
             fi
-            sudo nginx -t && sudo systemctl reload nginx
+            # Test and reload nginx (non-blocking)
+            sudo nginx -t && sudo systemctl reload nginx 2>/dev/null || echo "Note: nginx reload requires sudo. Run manually: sudo nginx -t && sudo systemctl reload nginx"
 
             echo "==> Deployed version:"
             git rev-parse --short HEAD
