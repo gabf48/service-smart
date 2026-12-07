@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { Page } from "@playwright/test";
+import type { Page, StorageState } from "@playwright/test";
 import { expectLoginFormReady, expectLoginSucceeded } from "./authAssertions";
 
 const CONSENT_KEY = "cookie-consent";
@@ -49,5 +49,32 @@ export async function loginAndStoreState({
 
   await expectLoginSucceeded(page, successUrl, label);
 
-  await page.context().storageState({ path: authFile });
+  // Get storage state (cookies)
+  const storageState = await page.context().storageState() as StorageState;
+
+  // Also capture localStorage for cookie consent
+  const localStorageData = await page.evaluate(() => {
+    const data: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) {
+        data[key] = localStorage.getItem(key) || "";
+      }
+    }
+    return data;
+  });
+
+  // Save combined state with localStorage
+  const combinedState = {
+    ...storageState,
+    origins: storageState.origins.map(origin => ({
+      ...origin,
+      localStorage: [
+        ...(origin.localStorage || []),
+        ...Object.entries(localStorageData).map(([name, value]) => ({ name, value }))
+      ]
+    }))
+  };
+
+  fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
 }
