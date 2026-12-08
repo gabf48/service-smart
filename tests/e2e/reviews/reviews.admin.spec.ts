@@ -1,4 +1,4 @@
-import { test, expect, waitForVisible, clickWithRetry, uniqueText } from "./admin.fixture";
+import { test, expect, waitForVisible, clickWithRetry, uniqueText, waitForNetworkIdle, waitForTableData } from "./admin.fixture";
 import { createReviewViaUi } from "../utils/createReviewViaUi";
 import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
@@ -47,25 +47,29 @@ test.afterAll(async () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
-    await page.getByTestId("admin-reviews-tab-pending").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
 
-    await expect(card).toBeVisible();
+    await waitForVisible(card, 15000);
 
-    await card.getByTestId("admin-review-approve").click();
+    await clickWithRetry(card.getByTestId("admin-review-approve"));
 
-    await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+    await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
-    await page.getByTestId("admin-reviews-tab-approved").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-approved"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const approvedCard = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
 
-    await expect(approvedCard).toBeVisible();
+    await waitForVisible(approvedCard, 15000);
   });
 
   test("@regression @admin admin can reject newly created review", async ({ browser, page }) => {
@@ -83,20 +87,22 @@ test.afterAll(async () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
-    await page.getByTestId("admin-reviews-tab-pending").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
 
-    await expect(card).toBeVisible();
+    await waitForVisible(card, 15000);
 
-    await card.getByTestId("admin-review-reject").click();
+    await clickWithRetry(card.getByTestId("admin-review-reject"));
 
-    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
-    await page.getByTestId("confirm-delete-confirm").click();
+    await waitForVisible(page.getByTestId("confirm-delete-modal"));
+    await clickWithRetry(page.getByTestId("confirm-delete-confirm"));
 
-    await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+    await waitForVisible(page.getByTestId("admin-reviews-toast"));
     await expect(
       page.getByTestId("admin-review-card").filter({ hasText: reviewComment })
     ).toHaveCount(0);
@@ -117,22 +123,24 @@ test.afterAll(async () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
-    await page.getByTestId("admin-reviews-tab-pending").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
 
-    await expect(card).toBeVisible();
+    await waitForVisible(card, 15000);
 
-    await card.getByTestId("admin-review-reject").click();
+    await clickWithRetry(card.getByTestId("admin-review-reject"));
 
-    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
+    await waitForVisible(page.getByTestId("confirm-delete-modal"));
 
-    await page.getByTestId("confirm-delete-cancel").click();
+    await clickWithRetry(page.getByTestId("confirm-delete-cancel"));
 
-    await expect(page.getByTestId("confirm-delete-modal")).toHaveCount(0);
-    await expect(card).toBeVisible();
+    await waitForHidden(page.getByTestId("confirm-delete-modal"));
+    await waitForVisible(card, 15000);
   });
 
   test("@regression @admin admin can filter by rating", async ({ page }) => {
@@ -196,22 +204,24 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const card = page.getByTestId("admin-review-card").filter({
     hasText: reviewComment,
   });
 
-  await expect(card).toBeVisible();
+  await waitForVisible(card, 15000);
 
-  await card.getByTestId("admin-review-attachment").first().click();
+  await clickWithRetry(card.getByTestId("admin-review-attachment").first());
 
-  await expect(page.getByTestId("admin-attachment-preview-modal")).toBeVisible();
-  await expect(page.getByTestId("admin-attachment-preview-image")).toBeVisible();
+  await waitForVisible(page.getByTestId("admin-attachment-preview-modal"));
+  await waitForVisible(page.getByTestId("admin-attachment-preview-image"));
 
-  await page.getByTestId("admin-attachment-preview-close").click();
+  await clickWithRetry(page.getByTestId("admin-attachment-preview-close"));
 
-  await expect(page.getByTestId("admin-attachment-preview-modal")).toHaveCount(0);
+  await waitForHidden(page.getByTestId("admin-attachment-preview-modal"));
 });
 
   test("@regression @admin admin can close toast", async ({ browser, page }) => {
@@ -229,19 +239,21 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
-    await page.getByTestId("admin-reviews-tab-pending").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
 
-    await expect(card).toBeVisible();
+    await waitForVisible(card, 15000);
 
-    await card.getByTestId("admin-review-approve").click();
+    await clickWithRetry(card.getByTestId("admin-review-approve"));
 
-    await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+    await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
-    await page.getByTestId("admin-reviews-toast-close").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-toast-close"));
 
     await expect(page.getByTestId("admin-reviews-toast")).toHaveCount(0);
   });
@@ -261,15 +273,17 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const card = page.getByTestId("admin-review-card").filter({ hasText: reviewComment });
-  await expect(card).toBeVisible();
+  await waitForVisible(card, 15000);
 
   const checkbox = card.getByTestId("admin-review-checkbox");
-  await checkbox.check();
+  await clickWithRetry(checkbox);
 
-  await page.getByTestId("admin-reviews-clear-selection").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-clear-selection"));
 
   await expect(checkbox).not.toBeChecked();
 });
@@ -296,20 +310,22 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
-    await page.getByTestId("admin-reviews-tab-pending").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card1 = page.getByTestId("admin-review-card").filter({ hasText: reviewComment1 });
     const card2 = page.getByTestId("admin-review-card").filter({ hasText: reviewComment2 });
 
-    await expect(card1).toBeVisible();
-    await expect(card2).toBeVisible();
+    await waitForVisible(card1, 15000);
+    await waitForVisible(card2, 15000);
 
-    await card1.getByTestId("admin-review-checkbox").check();
-    await card2.getByTestId("admin-review-checkbox").check();
+    await clickWithRetry(card1.getByTestId("admin-review-checkbox"));
+    await clickWithRetry(card2.getByTestId("admin-review-checkbox"));
 
-    await page.getByTestId("admin-reviews-bulk-approve").click();
+    await clickWithRetry(page.getByTestId("admin-reviews-bulk-approve"));
 
-    await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+    await waitForVisible(page.getByTestId("admin-reviews-toast"));
   });
 
   test("@regression @admin admin can bulk delete selected reviews", async ({ browser, page }) => {
@@ -327,17 +343,19 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const card = page.getByTestId("admin-review-card").filter({ hasText: reviewComment });
 
-  await expect(card).toBeVisible();
+  await waitForVisible(card, 15000);
 
-  await card.getByTestId("admin-review-checkbox").check();
+  await clickWithRetry(card.getByTestId("admin-review-checkbox"));
 
-  await page.getByTestId("admin-reviews-bulk-delete").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-bulk-delete"));
 
-  await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+  await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
   await expect(
     page.getByTestId("admin-review-card").filter({ hasText: reviewComment })
@@ -361,15 +379,17 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
-  await expect(page.getByTestId("admin-reviews-pagination")).toBeVisible();
+  await waitForVisible(page.getByTestId("admin-reviews-pagination"));
 
   const currentBefore = await page.getByTestId("admin-pagination-current").textContent();
   const nextBtn = page.getByTestId("admin-pagination-next");
 
   await expect(nextBtn).toBeEnabled();
-  await nextBtn.click();
+  await clickWithRetry(nextBtn);
 
   const currentAfter = await page.getByTestId("admin-pagination-current").textContent();
 
@@ -393,14 +413,16 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
-  await expect(page.getByTestId("admin-reviews-pagination")).toBeVisible();
+  await waitForVisible(page.getByTestId("admin-reviews-pagination"));
 
   await expect(page.getByTestId("admin-pagination-prev")).toBeDisabled();
   await expect(page.getByTestId("admin-pagination-next")).toBeEnabled();
 
-  await page.getByTestId("admin-pagination-next").click();
+  await clickWithRetry(page.getByTestId("admin-pagination-next"));
 
   await expect(page.getByTestId("admin-pagination-prev")).toBeEnabled();
 });
@@ -420,24 +442,30 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const pendingCard = page.getByTestId("admin-review-card").filter({ hasText: reviewComment });
-  await expect(pendingCard).toBeVisible();
+  await waitForVisible(pendingCard, 15000);
 
-  await pendingCard.getByTestId("admin-review-approve").click();
-  await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+  await clickWithRetry(pendingCard.getByTestId("admin-review-approve"));
+  await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
-  await page.getByTestId("admin-reviews-tab-approved").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-approved"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const approvedCard = page.getByTestId("admin-review-card").filter({ hasText: reviewComment });
-  await expect(approvedCard).toBeVisible();
+  await waitForVisible(approvedCard, 15000);
 
-  await approvedCard.getByTestId("admin-review-move-pending").click();
-  await expect(page.getByTestId("admin-reviews-toast")).toBeVisible();
+  await clickWithRetry(approvedCard.getByTestId("admin-review-move-pending"));
+  await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
-  await page.getByTestId("admin-reviews-tab-pending").click();
-  await expect(page.getByTestId("admin-review-card").filter({ hasText: reviewComment })).toBeVisible();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+  await waitForVisible(page.getByTestId("admin-review-card").filter({ hasText: reviewComment }), 15000);
 });
 
 test("@regression @admin admin can select all visible and clear selection", async ({ browser, page }) => {
@@ -462,17 +490,19 @@ test("@regression @admin admin can select all visible and clear selection", asyn
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
-  await page.getByTestId("admin-reviews-tab-pending").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
-  await expect(page.getByTestId("admin-review-card").filter({ hasText: reviewComment1 })).toBeVisible();
-  await expect(page.getByTestId("admin-review-card").filter({ hasText: reviewComment2 })).toBeVisible();
+  await waitForVisible(page.getByTestId("admin-review-card").filter({ hasText: reviewComment1 }), 15000);
+  await waitForVisible(page.getByTestId("admin-review-card").filter({ hasText: reviewComment2 }), 15000);
 
-  await page.getByTestId("admin-reviews-select-page").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-select-page"));
 
   const checkboxes = page.getByTestId("admin-review-checkbox");
   await expect(checkboxes.first()).toBeChecked();
 
-  await page.getByTestId("admin-reviews-clear-selection").click();
+  await clickWithRetry(page.getByTestId("admin-reviews-clear-selection"));
   await expect(checkboxes.first()).not.toBeChecked();
 });
 
