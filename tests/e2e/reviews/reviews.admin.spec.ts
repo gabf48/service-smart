@@ -51,6 +51,11 @@ test.afterAll(async () => {
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+    // Search for the review by its unique comment to find it across pagination
+    await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
+
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
@@ -91,6 +96,11 @@ test.afterAll(async () => {
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+    // Search for the review by its unique comment to find it across pagination
+    await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
+
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
@@ -124,6 +134,11 @@ test.afterAll(async () => {
 
     await page.goto("/dashboard/admin/reviews");
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+    // Search for the review by its unique comment to find it across pagination
+    await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
 
@@ -208,6 +223,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+  // Search for the review by its unique comment to find it across pagination
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
   const card = page.getByTestId("admin-review-card").filter({
     hasText: reviewComment,
   });
@@ -243,6 +263,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+    // Search for the review by its unique comment to find it across pagination
+    await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
+
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
     });
@@ -274,6 +299,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await page.goto("/dashboard/admin/reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+  // Search for the review by its unique comment to find it across pagination
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
@@ -314,6 +344,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+    // Search for both reviews by common prefix
+    await fillWithRetry(page.getByTestId("admin-reviews-search"), "PW bulk approve");
+    await waitForNetworkIdle(page);
+    await waitForTableData(page, '[data-testid="admin-review-card"]');
+
     const card1 = page.getByTestId("admin-review-card").filter({ hasText: reviewComment1 });
     const card2 = page.getByTestId("admin-review-card").filter({ hasText: reviewComment2 });
 
@@ -344,6 +379,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await page.goto("/dashboard/admin/reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+  // Search for the review by its unique comment to find it across pagination
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
@@ -446,6 +486,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
+  // Search for the review by its unique comment to find it across pagination
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
   const pendingCard = page.getByTestId("admin-review-card").filter({ hasText: reviewComment });
   await waitForVisible(pendingCard, 15000);
 
@@ -453,6 +498,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
   await clickWithRetry(page.getByTestId("admin-reviews-tab-approved"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+  // Search in approved tab as well
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
@@ -465,6 +515,12 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+  // Search again in pending tab
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
   await waitForVisible(page.getByTestId("admin-review-card").filter({ hasText: reviewComment }), 15000);
 });
 
@@ -491,6 +547,11 @@ test("@regression @admin admin can select all visible and clear selection", asyn
 
   await page.goto("/dashboard/admin/reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
+  await waitForNetworkIdle(page);
+  await waitForTableData(page, '[data-testid="admin-review-card"]');
+
+  // Search for the reviews by common prefix
+  await fillWithRetry(page.getByTestId("admin-reviews-search"), "PW select page");
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
 
