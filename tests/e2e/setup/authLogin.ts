@@ -1,8 +1,28 @@
 import fs from "fs";
 import path from "path";
 import type { Page } from "@playwright/test";
-import type { StorageState } from "@playwright/test";
 import { expectLoginFormReady, expectLoginSucceeded } from "./authAssertions";
+
+// StorageState is not exported from @playwright/test, define locally
+type StorageState = {
+  cookies: Array<{
+    name: string;
+    value: string;
+    domain: string;
+    path: string;
+    expires: number;
+    httpOnly: boolean;
+    secure: boolean;
+    sameSite: "Strict" | "Lax" | "None";
+  }>;
+  origins: Array<{
+    origin: string;
+    localStorage: Array<{
+      name: string;
+      value: string;
+    }>;
+  }>;
+};
 
 const CONSENT_KEY = "cookie-consent";
 const CONSENT_VERSION = "1.0";
