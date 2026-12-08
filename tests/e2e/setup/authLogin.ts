@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { Page, StorageState } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import type { StorageState } from "@playwright/test";
 import { expectLoginFormReady, expectLoginSucceeded } from "./authAssertions";
 
 const CONSENT_KEY = "cookie-consent";
