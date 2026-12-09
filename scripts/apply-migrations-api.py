@@ -112,6 +112,24 @@ def ensure_history_table() -> None:
     )
 
 
+INIT_TABLES = ["contact_requests", "posts", "profiles", "reviews", "user_history"]
+INIT_VERSION = "20260225195520"
+
+
+def init_schema_present() -> bool:
+    """True when the init migration's tables already exist (created outside
+    migration tracking, as on the production project). init_schema.sql is
+    not fully idempotent (e.g. ADD PRIMARY KEY on existing tables), so a
+    pre-existing schema is handled by recording the version only."""
+    names = ", ".join(f"'{t}'" for t in INIT_TABLES)
+    rows = run_query(
+        "select table_name from information_schema.tables "
+        f"where table_schema = 'public' and table_name in ({names});"
+    )
+    found = {str(r["table_name"]) for r in rows}
+    return found >= set(INIT_TABLES)
+
+
 def record_applied(version: str, name: str) -> None:
     assert re.fullmatch(r"[A-Za-z0-9_]+", version)
     assert re.fullmatch(r"[A-Za-z0-9_]+", name)
@@ -160,6 +178,16 @@ def main() -> int:
         return 0
 
     ensure_history_table()
+
+    # Baseline: if the init schema already exists on this project, record
+    # the init version as applied instead of executing its SQL.
+    init_pending = [m for m in pending if m["version"] == INIT_VERSION]
+    if init_pending and init_schema_present():
+        m = init_pending[0]
+        print(f"Init schema already present on project; recording {m['version']} as applied (baseline).")
+        record_applied(m["version"], m["name"])
+        pending = [x for x in pending if x["version"] != INIT_VERSION]
+
     for m in pending:
         sql = m["path"].read_text()
         print(f"Applying {m['path'].name} ...", flush=True)
