@@ -18,6 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: staging
+    # Same VPS as production: serialize deploys (group shared with the
+    # production workflow) so two heavy builds never run at the same time.
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
 
     steps:
       - name: Checkout code
@@ -66,12 +71,48 @@ jobs:
             mv "$APP_DIR" "$BACKUP_DIR"
             mv "$BUILD_DIR" "$APP_DIR"
 
-            echo "==> Graceful reload PM2 (zero-downtime)"
+            echo "==> Restart PM2 (hard restart after directory swap)"
+            # Same reason as production: 'pm2 reload' can leave the old
+            # worker serving previous-build HTML while disk has the new
+            # build, so route chunks 404 (ChunkLoadError). Hard restart
+            # forces a fresh process loading the new build from the new path.
             cd "$APP_DIR"
-            pm2 reload "$PM2_APP" --update-env
+            pm2 restart "$PM2_APP" --update-env
 
-            echo "==> Wait for reload to complete"
-            sleep 5
+            echo "==> Wait for new version to respond"
+            ready=0
+            for i in $(seq 1 30); do
+              if curl -fsS https://stg.service-smart.ro/home > /dev/null 2>&1; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+
+            echo "==> Verify every chunk referenced by key pages exists on disk"
+            chunks_ok=1
+            if [ "$ready" = "1" ]; then
+              for route in /home /login /service; do
+                curl -s "https://stg.service-smart.ro$route" | grep -oE '/_next/static/chunks/[A-Za-z0-9_-]+\.js' | sort -u | while read -r chunk; do
+                  code=$(curl -s -o /dev/null -w "%{http_code}" "https://stg.service-smart.ro$chunk")
+                  if [ "$code" != "200" ]; then
+                    echo "MISSING CHUNK $code $chunk (referenced by $route)"
+                    exit 1
+                  fi
+                done || chunks_ok=0
+              done
+            else
+              chunks_ok=0
+            fi
+
+            if [ "$ready" != "1" ] || [ "$chunks_ok" != "1" ]; then
+              echo "ERROR: new version unhealthy, rolling back"
+              mv "$APP_DIR" "${APP_DIR}_failed_$(date +%s)"
+              mv "$BACKUP_DIR" "$APP_DIR"
+              cd "$APP_DIR"
+              pm2 restart "$PM2_APP" --update-env
+              exit 1
+            fi
 
             echo "==> Verify PM2 process"
             pm2 describe "$PM2_APP"
