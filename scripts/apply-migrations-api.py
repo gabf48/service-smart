@@ -55,6 +55,13 @@ def run_query(sql: str):
 
 
 def check_token() -> None:
+    # Structural diagnostic only (never print the value): the Management
+    # API requires a personal access token (sbp_...), not a project JWT.
+    print(
+        "Token diagnostic: "
+        f"length={len(token)} starts_sbp={token.startswith('sbp_')} "
+        f"starts_eyJ={token.startswith('eyJ')}"
+    )
     req = urllib.request.Request(
         f"{API_BASE}/projects/{project_ref}",
         headers={"Authorization": f"Bearer {token}"},
@@ -66,7 +73,8 @@ def check_token() -> None:
         detail = e.read().decode(errors="replace")
         raise RuntimeError(
             f"Management API check failed (HTTP {e.code}): {detail[:300]}\n"
-            "Is SUPABASE_ACCESS_TOKEN a valid personal access token for this project?"
+            "SUPABASE_ACCESS_TOKEN must be a personal access token (sbp_...) from "
+            "Supabase Dashboard -> Account Settings -> Access Tokens."
         ) from e
     print(f"Connected to project {data.get('id')} ({data.get('name')}), status: {data.get('status')}")
 
@@ -123,9 +131,12 @@ def main() -> int:
         print(f"Usage: {sys.argv[0]} [--dry-run|--apply|--list]", file=sys.stderr)
         return 1
 
-    check_token()
-
-    applied = applied_versions()
+    try:
+        check_token()
+        applied = applied_versions()
+    except RuntimeError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
     locals_ = local_migrations()
     pending = [m for m in locals_ if m["version"] not in applied]
 
