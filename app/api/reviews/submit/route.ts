@@ -147,7 +147,7 @@ export async function POST(req: Request) {
           email: email || null,
           phone: phone || null,
           attachments: uploadedUrls,
-          is_approved: true,
+          is_approved: false,
         },
       ]);
 

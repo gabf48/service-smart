@@ -1,9 +1,12 @@
-import { test, expect, waitForVisible, clickWithRetry, uniqueText, waitForNetworkIdle, waitForTableData } from "./admin.fixture";
+import { test, expect, waitForVisible, waitForHidden, clickWithRetry, fillWithRetry, uniqueText, waitForNetworkIdle, waitForTableData } from "./admin.fixture";
 import { createReviewViaUi } from "../utils/createReviewViaUi";
 import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
 
-test.describe("Admin reviews moderation", () => {
+// Serial: tests create PW reviews in the shared DB and beforeAll/afterAll
+// cleanup deletes PW% rows. In parallel, one worker's afterAll cleanup can
+// delete another worker's just-created review ("Rezultate: 0" in search).
+test.describe.serial("Admin reviews moderation", () => {
   test("@smoke @admin admin can open reviews dashboard", async ({ page }) => {
     await page.goto("/dashboard/admin/reviews");
 
@@ -33,7 +36,9 @@ test.afterAll(async () => {
   });
 
   test("@regression @admin admin can approve newly created review", async ({ browser, page }) => {
-    const guestContext = await browser.newContext();
+    const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
     const guestPage = await guestContext.newPage();
 
     const reviewComment = uniqueText("PW review approve");
@@ -78,7 +83,9 @@ test.afterAll(async () => {
   });
 
   test("@regression @admin admin can reject newly created review", async ({ browser, page }) => {
-    const guestContext = await browser.newContext();
+    const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
     const guestPage = await guestContext.newPage();
 
     const reviewComment = uniqueText("PW review reject");
@@ -119,7 +126,9 @@ test.afterAll(async () => {
   });
 
   test("@regression @admin admin can cancel reject modal", async ({ browser, page }) => {
-    const guestContext = await browser.newContext();
+    const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
     const guestPage = await guestContext.newPage();
 
     const reviewComment = uniqueText("PW review cancel reject");
@@ -203,7 +212,9 @@ test.afterAll(async () => {
   });
 
 test("@regression @admin admin can preview attachment", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const reviewComment = uniqueText("PW attachment preview");
@@ -245,7 +256,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
   test("@regression @admin admin can close toast", async ({ browser, page }) => {
-    const guestContext = await browser.newContext();
+    const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
     const guestPage = await guestContext.newPage();
 
     const reviewComment = uniqueText("PW review toast");
@@ -284,7 +297,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   });
 
   test("@regression @admin admin can select and clear selection", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const reviewComment = uniqueText("PW select clear");
@@ -319,7 +334,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
   test("@regression @admin admin can bulk approve selected reviews", async ({ browser, page }) => {
-    const guestContext = await browser.newContext();
+    const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
     const guestPage = await guestContext.newPage();
 
     const reviewComment1 = uniqueText("PW bulk approve 1");
@@ -364,7 +381,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   });
 
   test("@regression @admin admin can bulk delete selected reviews", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const reviewComment = uniqueText("PW bulk delete");
@@ -403,7 +422,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
  test("@regression @admin admin pagination works", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const base = uniqueText("PW pagination");
@@ -437,7 +458,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
   test("@regression @admin admin pagination buttons state is correct", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const base = uniqueText("PW pagination state");
@@ -468,7 +491,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
   test("@regression @admin admin can move approved review back to pending", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const reviewComment = uniqueText("PW move to pending");
@@ -525,7 +550,9 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 });
 
 test("@regression @admin admin can select all visible and clear selection", async ({ browser, page }) => {
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
   const guestPage = await guestContext.newPage();
 
   const reviewComment1 = uniqueText("PW select page 1");

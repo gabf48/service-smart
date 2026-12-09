@@ -48,7 +48,7 @@ export function useReviewsPage({
 
       setPageNotice({
         type: "success",
-        text: "Mulțumim! Review-ul a fost publicat cu succes.",
+        text: "Mulțumim! Review-ul a fost trimis și va fi publicat după aprobarea adminului.",
       });
     } catch (e: any) {
       setModalNotice({
