@@ -16,6 +16,23 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
   },
 });
 
+/**
+ * Delete reviews sent from a given email. Used before logged-user submit
+ * tests so the API anti-spam check (max 1 review / 10 min / email in
+ * app/api/reviews/submit/route.ts) does not reject consecutive submits
+ * from the same test account.
+ */
+export async function cleanupReviewsByEmail(email: string) {
+  const { error } = await supabase
+    .from("reviews")
+    .delete()
+    .eq("email", email);
+
+  if (error) {
+    throw new Error(`Failed to cleanup test reviews by email: ${error.message}`);
+  }
+}
+
 export async function cleanupPlaywrightReviews(prefix = "PW") {
   const { error } = await supabase
     .from("reviews")

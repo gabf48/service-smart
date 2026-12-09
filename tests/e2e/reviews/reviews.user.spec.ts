@@ -1,8 +1,12 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./user.fixture";
-import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
+import { cleanupPlaywrightReviews, cleanupReviewsByEmail } from "../utils/testReviewCleanup";
+import { getUserCredentials } from "../setup/authEnv";
 import path from "path";
 
-test.describe("Logged user reviews", () => {
+// Serial: two tests submit a review as the same logged-in user, and the API
+// anti-spam check allows max 1 review / 10 min / email. Each submitting test
+// deletes this account's previous reviews first (see cleanupReviewsByEmail).
+test.describe.serial("Logged user reviews", () => {
   test("@regression @user logged user can open review modal", async ({ page }) => {
     await page.goto("/reviews");
 
@@ -56,6 +60,7 @@ test.describe("Logged user reviews", () => {
   });
 
   test("@regression @user logged user can submit review", async ({ page }) => {
+    await cleanupReviewsByEmail(getUserCredentials().email);
     const comment = uniqueText("PW logged user review");
 
     await page.goto("/reviews");
@@ -94,6 +99,7 @@ test.describe("Logged user reviews", () => {
   });
 
   test("@regression @user logged user can close page notice", async ({ page }) => {
+    await cleanupReviewsByEmail(getUserCredentials().email);
     const comment = uniqueText("PW notice close review");
 
     await page.goto("/reviews");
