@@ -23,30 +23,57 @@ jobs:
           script: |
             set -e
 
-            cd ${{ secrets.PROD_APP_DIR }}
+            APP_DIR="${{ secrets.PROD_APP_DIR }}"
+            PM2_APP="${{ secrets.PROD_PM2_APP_NAME }}"
+            BUILD_DIR="${APP_DIR}_build_$(date +%s)"
+            BACKUP_DIR="${APP_DIR}_backup_$(date +%s)"
 
-            echo "==> Fetch latest code"
-            git fetch origin
-            git reset --hard origin/main
+            echo "==> Clone latest code to isolated build directory"
+            git clone --depth 1 --branch main https://github.com/gabf48/service-smart.git "$BUILD_DIR"
+            cd "$BUILD_DIR"
+
+            echo "==> Copy environment from current app"
+            cp "$APP_DIR/.env" .env 2>/dev/null || echo "No .env found, using defaults"
+            cp "$APP_DIR/.env.local" .env.local 2>/dev/null || echo "No .env.local found, using defaults"
 
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
-            echo "==> Install dependencies (clean)"
-            rm -rf node_modules .next
-            find . -maxdepth 3 -name "node_modules" -type d -exec rm -rf {} + 2>/dev/null || true
-            npm cache clean --force
+            echo "==> Install dependencies (clean, isolated directory)"
             npm ci --prefer-offline
 
-            echo "==> Build app (while current version serves traffic)"
+            echo "==> Build app (isolated directory; live keeps serving current build)"
             npm run build:versioned
+
+            echo "==> Verify build output"
+            [ -d ".next" ] || { echo "ERROR: .next not found"; exit 1; }
+            [ -d "node_modules" ] || { echo "ERROR: node_modules not found"; exit 1; }
+
+            echo "==> Atomic swap: backup current, move new into place"
+            cd /
+            mv "$APP_DIR" "$BACKUP_DIR"
+            mv "$BUILD_DIR" "$APP_DIR"
 
             echo "==> Graceful reload PM2 (zero-downtime)"
             # pm2 reload keeps old workers running until new ones are ready
-            pm2 reload ${{ secrets.PROD_PM2_APP_NAME }} --update-env
+            cd "$APP_DIR"
+            pm2 reload "$PM2_APP" --update-env
+
+            echo "==> Wait for reload to complete"
+            sleep 5
+
+            echo "==> Verify new version responds (rollback on failure)"
+            if ! curl -fsS https://service-smart.ro/home > /dev/null; then
+              echo "ERROR: new version not responding, rolling back"
+              mv "$APP_DIR" "${APP_DIR}_failed_$(date +%s)"
+              mv "$BACKUP_DIR" "$APP_DIR"
+              cd "$APP_DIR"
+              pm2 reload "$PM2_APP" --update-env
+              exit 1
+            fi
 
             echo "==> Verify PM2 process"
-            pm2 describe ${{ secrets.PROD_PM2_APP_NAME }}
+            pm2 describe "$PM2_APP"
 
             echo "==> Configure nginx www -> non-www redirect (non-blocking)"
             # Add www to existing server_name if not present (may need sudo)
@@ -70,6 +97,9 @@ jobs:
             fi
             # Test and reload nginx (non-blocking)
             sudo nginx -t && sudo systemctl reload nginx 2>/dev/null || echo "Note: nginx reload requires sudo. Run manually: sudo nginx -t && sudo systemctl reload nginx"
+
+            echo "==> Cleanup backup"
+            rm -rf "$BACKUP_DIR"
 
             echo "==> Deployed version:"
             git rev-parse --short HEAD
