@@ -40,9 +40,12 @@ jobs:
         if: ${{ github.event.inputs.dry_run == 'true' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_URL_PRODUCTION: ${{ secrets.SUPABASE_DB_URL_PRODUCTION }}
         run: |
           echo "=== DRY RUN - Showing migrations that would be applied ==="
-          supabase db push --include-all --dry-run --db-url "${{ secrets.SUPABASE_DB_URL_PRODUCTION }}"
+          DB_URL="$SUPABASE_DB_URL_PRODUCTION"
+          echo "DB URL diagnostic: length=${#DB_URL} scheme=$(printf '%s' "$DB_URL" | cut -d: -f1) has_space=$(printf '%s' "$DB_URL" | grep -q ' ' && echo yes || echo no) has_at=$(printf '%s' "$DB_URL" | grep -q '@' && echo yes || echo no) starts_postgres=$(printf '%s' "$DB_URL" | grep -q '^postgres' && echo yes || echo no)"
+          supabase db push --include-all --dry-run --remote="$DB_URL"
           echo "=== End of dry run ==="
         working-directory: ./supabase
 
@@ -52,7 +55,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           echo "=== APPLYING MIGRATIONS TO PRODUCTION ==="
-          supabase db push --include-all --db-url "${{ secrets.SUPABASE_DB_URL_PRODUCTION }}"
+          supabase db push --include-all --remote="${{ secrets.SUPABASE_DB_URL_PRODUCTION }}"
           echo "=== Migrations applied successfully ==="
         working-directory: ./supabase
 
