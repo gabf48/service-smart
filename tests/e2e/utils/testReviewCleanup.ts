@@ -34,10 +34,15 @@ export async function cleanupReviewsByEmail(email: string) {
 }
 
 export async function cleanupPlaywrightReviews(prefix = "PW") {
+  // Guest tests submit with names like "Playwright Guest <ts>" and comments
+  // like "Automated guest review <ts>" (see reviews.guest.spec.ts) — those
+  // never matched the PW% predicate and accumulated on the live DB.
   const { error } = await supabase
     .from("reviews")
     .delete()
-    .or(`comment.ilike.${prefix}%,display_name.ilike.${prefix}%`);
+    .or(
+      `comment.ilike.${prefix}%,display_name.ilike.${prefix}%,display_name.ilike.Playwright%,comment.ilike."Automated guest review%"`
+    );
 
   if (error) {
     throw new Error(`Failed to cleanup test reviews: ${error.message}`);
