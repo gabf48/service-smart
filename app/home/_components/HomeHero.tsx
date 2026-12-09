@@ -17,9 +17,15 @@ export function HomeHero() {
           Reparații laptop & PC în Cluj – rapid, corect și fără bătăi de cap
         </h1>
 
-        <p className="mb-10 text-lg text-white/80 sm:text-xl">
+        <p className="mb-6 text-lg text-white/80 sm:text-xl">
           Probleme cu laptopul, PC-ul sau rețeaua? Le rezolv rapid, la tine sau remote.
           Fără pierdere de timp, fără complicații.
+        </p>
+
+        <p className="mb-10 text-base text-white/60 sm:text-lg">
+          Primești dinainte o estimare clară de timp și cost, fără surprize pe parcurs, și îți
+          explic fiecare pas pe înțelesul tău. Mă ocup de laptopuri și desktopuri din Cluj-Napoca,
+          iar pentru probleme software și de rețea te ajut remote, oriunde te-ai afla.
         </p>
 
         <div className="flex flex-col justify-center gap-4 sm:flex-row">
