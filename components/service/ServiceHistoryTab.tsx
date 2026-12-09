@@ -18,21 +18,30 @@ export function ServiceHistoryTab({ client, editMode, onAddHistory }: ServiceHis
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDetails.trim()) return;
-    await onAddHistory(newDetails.trim());
+    const details = newDetails.trim();
+    if (!details) return;
+    // Close the form immediately; onAddHistory refetches the client, and a
+    // late setState after that refetch would race with the user's next toggle.
     setNewDetails("");
     setShowAddForm(false);
+    await onAddHistory(details);
   };
 
   return (
     <div className="space-y-4" data-testid="service-history-tab">
       {/* Add Intervention Form */}
       {editMode && (
-        <details className={showAddForm ? "open" : ""} data-testid="service-history-add-form">
-          <summary className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between" data-testid="service-history-add-toggle">
+        <div data-testid="service-history-add-form">
+          <button
+            type="button"
+            className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between w-full"
+            data-testid="service-history-add-toggle"
+            onClick={() => setShowAddForm((prev) => !prev)}
+          >
             <span className="font-medium">➕ Adaugă intervenție</span>
             <span className="text-gray-400">▼</span>
-          </summary>
+          </button>
+          {showAddForm && (
           <form onSubmit={handleAddSubmit} className="p-4 space-y-3 border-t border-gray-700" data-testid="service-history-add-form-inner">
             <textarea
               value={newDetails}
@@ -47,7 +56,8 @@ export function ServiceHistoryTab({ client, editMode, onAddHistory }: ServiceHis
               💾 Adaugă intervenție
             </button>
           </form>
-        </details>
+          )}
+        </div>
       )}
 
       {/* History List */}

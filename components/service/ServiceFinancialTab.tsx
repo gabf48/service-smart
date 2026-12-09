@@ -45,15 +45,18 @@ export function ServiceFinancialTab({
     e.preventDefault();
     const amount = parseFloat(newTransaction.amount);
     if (!amount || amount <= 0) return;
-    await onAddTransaction({
+    const input = {
       type: newTransaction.type,
       amount,
       category: newTransaction.category || undefined,
       description: newTransaction.description || undefined,
       device_id: newTransaction.device_id || undefined,
-    });
+    };
+    // Close the form immediately; onAddTransaction refetches the client, and a
+    // late setState after that refetch would race with the user's next toggle.
     setNewTransaction({ type: "Încasare", amount: "", category: "", description: "", device_id: "" });
     setShowAddForm(false);
+    await onAddTransaction(input);
   };
 
   const handleEditSubmit = async (transactionId: string) => {
@@ -116,11 +119,17 @@ export function ServiceFinancialTab({
 
       {/* Add Transaction Form */}
       {editMode && (
-        <details className={showAddForm ? "open" : ""} data-testid="service-financial-add-form">
-          <summary className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between" data-testid="service-financial-add-toggle">
+        <div data-testid="service-financial-add-form">
+          <button
+            type="button"
+            className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between w-full"
+            data-testid="service-financial-add-toggle"
+            onClick={() => setShowAddForm((prev) => !prev)}
+          >
             <span className="font-medium">➕ Tranzacție nouă</span>
             <span className="text-gray-400">▼</span>
-          </summary>
+          </button>
+          {showAddForm && (
           <form onSubmit={handleAddSubmit} className="p-4 space-y-3 border-t border-gray-700" data-testid="service-financial-add-form-inner">
             <div className="grid grid-cols-2 gap-3">
               <select
@@ -185,7 +194,8 @@ export function ServiceFinancialTab({
               💾 Adaugă tranzacția
             </button>
           </form>
-        </details>
+          )}
+        </div>
       )}
 
       {/* Transactions List */}

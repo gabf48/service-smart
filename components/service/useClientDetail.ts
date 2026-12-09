@@ -84,7 +84,9 @@ export function useClientDetail({
 
   // Fetch all lookup data and client detail
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    // No setLoading(true) here: only the initial load shows the full-screen
+    // spinner (useState(true) above). Refetches after mutations must keep the
+    // current UI mounted, otherwise tab-local state (open forms) is lost.
     try {
       // For new clients, only fetch lookup data
       if (isNewClient) {
@@ -257,7 +259,7 @@ export function useClientDetail({
 
   const handleHistoryAdded = async (details: string) => {
     await logHistory(clientId, "Intervenție", details);
-    fetchData();
+    await fetchData();
   };
 
   return {

@@ -42,10 +42,12 @@ export function ServicePhotosCarousel({
     if (files.length === 0) return;
 
     setUploading(true);
+    // Close the form immediately; onUploadPhotos refetches the client, and a
+    // late setState after that refetch would race with the user's next toggle.
+    setShowUpload(false);
     try {
       await onUploadPhotos(files, selectedDeviceId || undefined);
       (e.target as HTMLFormElement).reset();
-      setShowUpload(false);
     } finally {
       setUploading(false);
     }
@@ -118,11 +120,17 @@ export function ServicePhotosCarousel({
     <div className="space-y-4" data-testid="service-photos-carousel">
       {/* Upload Form */}
       {editMode && (
-        <details className="group">
-          <summary className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between" data-testid="service-photos-upload-toggle">
+        <div>
+          <button
+            type="button"
+            className="cursor-pointer p-3 bg-gray-800/50 rounded-lg border border-gray-700 flex items-center justify-between w-full"
+            data-testid="service-photos-upload-toggle"
+            onClick={() => setShowUpload((prev) => !prev)}
+          >
             <span className="font-medium">📷 Încarcă poze noi</span>
             <span className="text-gray-400">▼</span>
-          </summary>
+          </button>
+          {showUpload && (
           <form onSubmit={handleUpload} className="p-4 space-y-3 border-t border-gray-700" data-testid="service-photos-upload-form">
             <div>
               <label className="block text-sm text-gray-400 mb-1">Asociază la dispozitiv</label>
@@ -154,7 +162,8 @@ export function ServicePhotosCarousel({
               {uploading ? "Se încarcă..." : "⬆️ Salvează pozele"}
             </button>
           </form>
-        </details>
+          )}
+        </div>
       )}
 
       {/* Device Filter */}
