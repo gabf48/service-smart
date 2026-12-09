@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
 import { waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./admin.fixture";
 
@@ -12,14 +11,6 @@ test.describe("Guest reviews", () => {
     await waitForVisible(page.getByTestId("review-modal"));
     await waitForVisible(page.getByTestId("review-modal-title"));
   });
-
-test.beforeAll(async () => {
-  await cleanupPlaywrightReviews("PW");
-});
-
-test.afterAll(async () => {
-  await cleanupPlaywrightReviews("PW");
-});
 
   test("@regression @guest guest sees validation for empty review", async ({ page }) => {
     await page.goto("/reviews");

@@ -1,18 +1,11 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 import path from "path";
 
-test.describe("Service - Photos", () => {
+test.describe.serial("Service - Photos", () => {
   let testClientName: string;
   const testImagePath = path.resolve("tests/fixtures/test-image.jpg");
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
@@ -222,24 +215,18 @@ test.describe("Service - Photos", () => {
       await expect(page.getByText(/Se încarcă/i)).not.toBeVisible({ timeout: 10000 });
     }
 
-    // Filter by device 1
-    if (await deviceSelect.isVisible({ timeout: 1000 })) {
-      await deviceSelect.selectOption({ label: device1 });
-      // Should show only device 1 photos
-      await page.waitForTimeout(500);
-    }
+    // Filter by device 1 (filter select is a different element than the upload-form select)
+    const filterSelect = page.getByTestId("service-photos-device-filter");
+    await filterSelect.selectOption({ label: `📱 ${device1}` });
+    await expect(page.getByTestId("service-photos-device-badge")).toContainText(device1, { timeout: 5000 });
 
     // Filter by device 2
-    if (await deviceSelect.isVisible({ timeout: 1000 })) {
-      await deviceSelect.selectOption({ label: device2 });
-      await page.waitForTimeout(500);
-    }
+    await filterSelect.selectOption({ label: `📱 ${device2}` });
+    await expect(page.getByTestId("service-photos-device-badge")).toContainText(device2, { timeout: 5000 });
 
     // Show all
-    if (await deviceSelect.isVisible({ timeout: 1000 })) {
-      await deviceSelect.selectOption({ index: 0 }); // "Toate" or empty
-      await page.waitForTimeout(500);
-    }
+    await filterSelect.selectOption({ index: 0 }); // "Toate dispozitivele"
+    await expect(page.getByTestId("service-photos-counter")).toBeVisible({ timeout: 5000 });
   });
 
   test("@service admin can delete photo", async ({ page }) => {

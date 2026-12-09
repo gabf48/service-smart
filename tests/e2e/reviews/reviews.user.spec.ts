@@ -1,5 +1,5 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./user.fixture";
-import { cleanupPlaywrightReviews, cleanupReviewsByEmail } from "../utils/testReviewCleanup";
+import { cleanupReviewsByEmail } from "../utils/testReviewCleanup";
 import { getUserCredentials } from "../setup/authEnv";
 import path from "path";
 
@@ -14,14 +14,6 @@ test.describe.serial("Logged user reviews", () => {
 
     await waitForVisible(page.getByTestId("review-modal"));
     await waitForVisible(page.getByTestId("review-modal-title"));
-  });
-
-  test.beforeAll(async () => {
-    await cleanupPlaywrightReviews("PW");
-  });
-
-  test.afterAll(async () => {
-    await cleanupPlaywrightReviews("PW");
   });
 
   test("@smoke @user logged user sees locked name", async ({ page }) => {

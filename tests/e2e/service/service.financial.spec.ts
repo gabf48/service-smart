@@ -1,16 +1,9 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 
-test.describe("Service - Financial Transactions", () => {
+test.describe.serial("Service - Financial Transactions", () => {
   let testClientName: string;
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
@@ -120,28 +113,33 @@ test.describe("Service - Financial Transactions", () => {
   });
 
   test("@service admin can edit transaction", async ({ page }) => {
+    // Unique descriptions: generic words like "Updated" substring-match
+    // other PW clients/devices visible in the list (strict mode violations).
+    const originalDesc = uniqueText("OriginalDesc");
+    const updatedDesc = uniqueText("UpdatedDesc");
+
     // Add a transaction first
     await clickWithRetry(page.getByTestId("service-financial-add-toggle"));
     const typeSelect = page.getByTestId("service-financial-add-type");
     await typeSelect.selectOption("Încasare");
     await fillWithRetry(page.getByTestId("service-financial-add-amount"), "100");
-    await fillWithRetry(page.getByTestId("service-financial-add-description"), "Original");
+    await fillWithRetry(page.getByTestId("service-financial-add-description"), originalDesc);
     await clickWithRetry(page.getByTestId("service-financial-add-submit"));
 
-    await waitForVisible(page.getByText("Original"), 10000);
+    await waitForVisible(page.getByText(originalDesc), 10000);
 
     // Edit transaction
-    const transRow = page.locator("div", { hasText: "Original" }).first();
+    const transRow = page.locator("div", { hasText: originalDesc }).first();
     await clickWithRetry(transRow.getByTestId(/service-transaction-edit-btn-/));
 
     // Update amount
     await fillWithRetry(page.getByTestId(/service-transaction-edit-amount-/), "150");
-    await fillWithRetry(page.getByTestId(/service-transaction-edit-description-/), "Updated");
+    await fillWithRetry(page.getByTestId(/service-transaction-edit-description-/), updatedDesc);
     await clickWithRetry(page.getByTestId(/service-transaction-edit-save-/));
 
     // Verify
-    await waitForVisible(page.getByText("Updated"), 10000);
-    await expect(page.getByText("Original")).not.toBeVisible();
+    await waitForVisible(page.getByText(updatedDesc), 10000);
+    await expect(page.getByText(originalDesc)).not.toBeVisible();
   });
 
   test("@service admin can delete transaction", async ({ page }) => {

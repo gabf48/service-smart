@@ -1,14 +1,7 @@
 import { test, expect, waitForVisible, waitForModal, waitForModalClose, uniqueText, clickWithRetry, fillWithRetry } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 
-test.describe("Service - Client CRUD (no pre-existing client)", () => {
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
+test.describe.serial("Service - Client CRUD (no pre-existing client)", () => {
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test("@smoke @service admin can open service page", async ({ page }) => {
     await page.goto("/service");
@@ -169,16 +162,10 @@ test.describe("Service - Client CRUD (no pre-existing client)", () => {
   });
 });
 
-test.describe("Service - Client CRUD (with pre-existing client)", () => {
+test.describe.serial("Service - Client CRUD (with pre-existing client)", () => {
   let testClientName: string;
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     // Create a test client for tests that need one

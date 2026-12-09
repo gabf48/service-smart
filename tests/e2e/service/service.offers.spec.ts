@@ -1,16 +1,9 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 
-test.describe("Service - Offers / Parts", () => {
+test.describe.serial("Service - Offers / Parts", () => {
   let testClientName: string;
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");

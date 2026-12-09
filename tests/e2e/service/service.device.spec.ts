@@ -1,21 +1,14 @@
 import { test, expect, waitForVisible, waitForModal, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 
 // Helper to get device card by model name
 function getDeviceCard(page: any, deviceName: string) {
   return page.locator('[data-testid^="service-device-card-"]', { hasText: deviceName }).first();
 }
 
-test.describe("Service - Device Management", () => {
+test.describe.serial("Service - Device Management", () => {
   let testClientName: string;
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     // Create a test client for device tests

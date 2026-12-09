@@ -1,11 +1,10 @@
 import { test, expect, waitForVisible, waitForHidden, clickWithRetry, fillWithRetry, uniqueText, waitForNetworkIdle, waitForTableData } from "./admin.fixture";
 import { createReviewViaUi } from "../utils/createReviewViaUi";
-import { cleanupPlaywrightReviews } from "../utils/testReviewCleanup";
 import path from "path";
 
-// Serial: tests create PW reviews in the shared DB and beforeAll/afterAll
-// cleanup deletes PW% rows. In parallel, one worker's afterAll cleanup can
-// delete another worker's just-created review ("Rezultate: 0" in search).
+// Serial: tests share the admin reviews dashboard/search in the shared DB.
+// PW cleanup runs once per run in global setup/teardown (per-file hooks
+// raced with parallel workers in other review specs).
 test.describe.serial("Admin reviews moderation", () => {
   test("@smoke @admin admin can open reviews dashboard", async ({ page }) => {
     await page.goto("/dashboard/admin/reviews");
@@ -13,14 +12,6 @@ test.describe.serial("Admin reviews moderation", () => {
     await waitForVisible(page.getByTestId("admin-reviews-page"));
     await waitForVisible(page.getByTestId("admin-reviews-header"));
   });
-
-  test.beforeAll(async () => {
-  await cleanupPlaywrightReviews("PW");
-});
-
-test.afterAll(async () => {
-  await cleanupPlaywrightReviews("PW");
-});
 
   test("@regression @admin admin can switch tabs", async ({ page }) => {
     await page.goto("/dashboard/admin/reviews");

@@ -1,16 +1,9 @@
 import { test, expect, waitForVisible, clickWithRetry, fillWithRetry, uniqueText } from "./service.fixture";
-import { cleanupPlaywrightService } from "../utils/testServiceCleanup";
 
-test.describe("Service - History", () => {
+test.describe.serial("Service - History", () => {
   let testClientName: string;
 
-  test.beforeAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
-  test.afterAll(async () => {
-    await cleanupPlaywrightService("PW");
-  });
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/service");
@@ -68,14 +61,8 @@ test.describe("Service - History", () => {
 
     await expect(page.getByText("First entry")).toBeVisible({ timeout: 3000 });
 
-    // Add second - form closes after submit (React state), but browser native <details> may still be open
-    // Need to force the native <details> element to have open attribute
+    // Add second - form closes after submit; toggle reopens it (<details> is controlled by React state)
     await page.getByTestId("service-history-add-toggle").click();
-    // Force the details element to have open attribute to sync with React state
-    await page.evaluate(() => {
-      const details = document.querySelector('[data-testid="service-history-add-form"]');
-      if (details) details.setAttribute('open', '');
-    });
     await expect(page.getByTestId("service-history-details")).toBeVisible({ timeout: 5000 });
     await page.getByTestId("service-history-details").fill("Second entry");
     // Use force click to handle potential element detachment during React re-render
@@ -100,14 +87,8 @@ test.describe("Service - History", () => {
     await page.waitForTimeout(100); // Small delay to ensure different timestamps
 
     // Toggle to open form - click and wait for form to be visible
-    // Form closes after submit (React state), but browser native <details> may still be open
-    // Need to force the native <details> element to have open attribute
+    // Form closes after submit; toggle reopens it (<details> is controlled by React state)
     await page.getByTestId("service-history-add-toggle").click();
-    // Force the details element to have open attribute to sync with React state
-    await page.evaluate(() => {
-      const details = document.querySelector('[data-testid="service-history-add-form"]');
-      if (details) details.setAttribute('open', '');
-    });
     await expect(page.getByTestId("service-history-details")).toBeVisible({ timeout: 5000 });
     await page.getByTestId("service-history-details").fill("Entry 2");
     await page.getByTestId("service-history-add-submit").click({ force: true });
