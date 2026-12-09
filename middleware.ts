@@ -11,7 +11,10 @@ export async function middleware(request: NextRequest) {
     url.host = host.replace("www.", "");
     return NextResponse.redirect(url, 301);
   }
-  if (proto === "http") {
+  // Local development / Playwright run over plain http://localhost:3000 —
+  // there is no TLS server there, so forcing https: would break the request.
+  const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+  if (proto === "http" && !isLocalHost) {
     url.protocol = "https:";
     return NextResponse.redirect(url, 301);
   }
