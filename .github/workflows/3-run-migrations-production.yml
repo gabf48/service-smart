@@ -25,10 +25,10 @@ jobs:
     environment: production
 
     steps:
-      - name: Checkout staging (source of migrations)
+      - name: Checkout branch the workflow was dispatched from (source of migrations)
         uses: actions/checkout@v4
         with:
-          ref: stg
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       # Migrations are applied via the Supabase Management API
