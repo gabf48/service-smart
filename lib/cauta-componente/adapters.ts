@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { ADAPTER_SHOPS, type ComponentShop, type ShopResult, type ShopStatus } from "./shops";
+import { classifyCategory, filterRelevantResults } from "./relevance";
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -57,18 +58,42 @@ function cleanTitle(t: string | undefined | null): string {
   return (t ?? "").replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Extracts a usable image URL from an <img> cheerio element: prefers srcset
+ * when src is missing or a data: placeholder (common with lazy loading).
+ */
+function pickImage($img: { attr(name: string): string | undefined }): string | null {
+  const src = $img.attr("src")?.trim();
+  if (src && !src.startsWith("data:")) return src;
+  const srcset = $img.attr("srcset")?.trim();
+  if (srcset) {
+    const first = srcset.split(",")[0]?.trim().split(/\s+/)[0];
+    if (first && !first.startsWith("data:")) return first;
+  }
+  return src && !src.startsWith("data:") ? src : null;
+}
+
 function pushResult(
   out: ShopResult[],
   shop: ComponentShop,
   title: string,
   price: number | null,
-  url: string | null
+  url: string | null,
+  image: string | null = null
 ) {
   if (out.length >= MAX_RESULTS_PER_SHOP) return;
   const t = cleanTitle(title);
   if (!url || t.length < 8) return;
   if (out.some((r) => r.url === url)) return;
-  out.push({ shopId: shop.id, shopName: shop.name, title: t, price, url });
+  out.push({
+    shopId: shop.id,
+    shopName: shop.name,
+    title: t,
+    price,
+    url,
+    image,
+    category: classifyCategory(t),
+  });
 }
 
 export function parseMediaGalaxy(html: string, shop: ComponentShop): ShopResult[] {
@@ -95,7 +120,8 @@ export function parseMediaGalaxy(html: string, shop: ComponentShop): ShopResult[
         .first()
         .text() ||
       firstLeiText(card);
-    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.mediagalaxy.ro/", link.attr("href")));
+    const image = absolute("https://www.mediagalaxy.ro/", pickImage(link.find("img").first()));
+    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.mediagalaxy.ro/", link.attr("href")), image);
   });
   return out;
 }
@@ -108,7 +134,11 @@ export function parseHedonia(html: string, shop: ComponentShop): ShopResult[] {
     const link = card.find(".name a").first();
     // .price may contain "Fără TVA: …" suffix — parsePriceRo takes the first lei amount.
     const price = parsePriceRo(card.find(".price").first().text());
-    pushResult(out, shop, link.text(), price, absolute("https://hedonia.ro/", link.attr("href")));
+    const imgEl = card.find(".image img").first().length
+      ? card.find(".image img").first()
+      : card.find("img").first();
+    const image = absolute("https://hedonia.ro/", pickImage(imgEl));
+    pushResult(out, shop, link.text(), price, absolute("https://hedonia.ro/", link.attr("href")), image);
   });
   return out;
 }
@@ -125,7 +155,8 @@ export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
       link.text();
     const priceText =
       card.find('[data-testid="ad-price"]').first().text() || firstLeiText(card);
-    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.olx.ro/", link.attr("href")));
+    const image = absolute("https://www.olx.ro/", pickImage(card.find("img").first()));
+    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.olx.ro/", link.attr("href")), image);
   });
   return out;
 }
@@ -184,8 +215,9 @@ export async function searchAllShops(query: string): Promise<ComponentSearchResp
   const shops: ShopStatus[] = settled.map((s, i) => {
     const shop = ADAPTER_SHOPS[i];
     if (s.status === "fulfilled") {
-      results.push(...s.value.results);
-      return { id: shop.id, name: shop.name, status: "ok" as const, count: s.value.results.length };
+      const relevant = filterRelevantResults(s.value.results, query);
+      results.push(...relevant);
+      return { id: shop.id, name: shop.name, status: "ok" as const, count: relevant.length };
     }
     return { id: shop.id, name: shop.name, status: "error" as const, count: 0 };
   });

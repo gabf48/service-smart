@@ -3,13 +3,13 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import type { ShortcutShop, ShopResult, ShopStatus } from "@/lib/cauta-componente/shops";
+import type { ReactNode } from "react";
+import type { ShopResult, ShopStatus } from "@/lib/cauta-componente/shops";
 
 type SearchResponse = {
   query: string;
   results: ShopResult[];
   shops: ShopStatus[];
-  shortcuts: ShortcutShop[];
 };
 
 type SortMode = "relevance" | "price-asc" | "price-desc";
@@ -26,6 +26,27 @@ function formatPrice(price: number | null): string {
   return priceFormatter.format(price);
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Wraps query terms (3+ chars) found in the title with <mark>, keeping original casing. */
+function highlightTitle(title: string, query: string): ReactNode {
+  const terms = [...new Set(query.toLowerCase().split(/\s+/).filter((t) => t.length >= 3))];
+  if (terms.length === 0) return title;
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join("|")})`, "ig");
+  const parts = title.split(pattern);
+  return parts.map((part, i) =>
+    terms.includes(part.toLowerCase()) ? (
+      <mark key={i} className="rounded bg-yellow-400/40 px-0.5 text-yellow-100">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+}
+
 function CautaComponenteInner() {
   const searchParams = useSearchParams();
   const [input, setInput] = useState(searchParams.get("q") ?? "");
@@ -35,6 +56,8 @@ function CautaComponenteInner() {
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>("relevance");
   const [shopFilter, setShopFilter] = useState<string>("all");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
 
   useEffect(() => {
     if (!submittedQuery.trim()) return;
@@ -58,14 +81,25 @@ function CautaComponenteInner() {
 
   const visibleResults = useMemo(() => {
     if (!data) return [];
-    const rows = shopFilter === "all" ? [...data.results] : data.results.filter((r) => r.shopId === shopFilter);
+    const min = parseFloat(priceMin.replace(",", "."));
+    const max = parseFloat(priceMax.replace(",", "."));
+    const hasMin = Number.isFinite(min);
+    const hasMax = Number.isFinite(max);
+    const rows = data.results.filter((r) => {
+      if (shopFilter !== "all" && r.shopId !== shopFilter) return false;
+      // When a price range is set, results without a price are excluded.
+      if ((hasMin || hasMax) && r.price === null) return false;
+      if (hasMin && (r.price ?? -Infinity) < min) return false;
+      if (hasMax && (r.price ?? Infinity) > max) return false;
+      return true;
+    });
     if (sort === "price-asc") {
       rows.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     } else if (sort === "price-desc") {
       rows.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
     }
     return rows;
-  }, [data, sort, shopFilter]);
+  }, [data, sort, shopFilter, priceMin, priceMax]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -80,6 +114,8 @@ function CautaComponenteInner() {
         onSubmit={(e) => {
           e.preventDefault();
           setShopFilter("all");
+          setPriceMin("");
+          setPriceMax("");
           setError(null);
           setLoading(true);
           setSubmittedQuery(input);
@@ -106,6 +142,18 @@ function CautaComponenteInner() {
         <p className="mt-6 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-300">{error}</p>
       )}
 
+      {loading && (
+        <div
+          data-testid="cauta-componente-loading"
+          className="mt-10 flex flex-col items-center gap-3 text-zinc-400"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="h-10 w-10 animate-spin rounded-full border-4 border-white/10 border-t-blue-500" />
+          <span className="text-sm">Se caută componente în magazine…</span>
+        </div>
+      )}
+
       {data && (
         <>
           <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -124,6 +172,31 @@ function CautaComponenteInner() {
                 {s.name}: {s.status === "ok" ? s.count : "indisponibil"}
               </button>
             ))}
+            <span className="flex items-center gap-1.5 text-sm text-zinc-400">
+              Preț:
+              <input
+                data-testid="cauta-componente-price-min"
+                type="number"
+                min="0"
+                inputMode="decimal"
+                placeholder="min"
+                value={priceMin}
+                onChange={(e) => setPriceMin(e.target.value)}
+                className="w-24 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-white placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none"
+              />
+              –
+              <input
+                data-testid="cauta-componente-price-max"
+                type="number"
+                min="0"
+                inputMode="decimal"
+                placeholder="max"
+                value={priceMax}
+                onChange={(e) => setPriceMax(e.target.value)}
+                className="w-24 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-white placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none"
+              />
+              lei
+            </span>
             <span className="ml-auto flex items-center gap-2 text-sm text-zinc-400">
               Sortează:
               <select
@@ -152,6 +225,19 @@ function CautaComponenteInner() {
                   data-shop={r.shopId}
                   className="flex items-center gap-3 px-4 py-3 hover:bg-white/5"
                 >
+                  {r.image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={r.image}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-14 shrink-0 rounded-lg border border-white/10 bg-white/5 object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
                   <span className="min-w-0 flex-1">
                     <a
                       href={r.url}
@@ -160,9 +246,19 @@ function CautaComponenteInner() {
                       className="block truncate text-sm text-zinc-100 hover:text-blue-300 hover:underline"
                       title={r.title}
                     >
-                      {r.title}
+                      {highlightTitle(r.title, data.query)}
                     </a>
-                    <span className="text-xs text-zinc-500">{r.shopName}</span>
+                    <span className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
+                      <span>{r.shopName}</span>
+                      {r.category && (
+                        <span
+                          data-testid="cauta-componente-category"
+                          className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-300"
+                        >
+                          {r.category}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <span className="shrink-0 text-sm font-semibold text-white">{formatPrice(r.price)}</span>
                 </li>
@@ -177,27 +273,6 @@ function CautaComponenteInner() {
         </>
       )}
 
-      {data && data.shortcuts.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-400">
-            Caută „{data.query}” și pe:
-          </h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {data.shortcuts.map((s) => (
-              <a
-                key={s.id}
-                data-testid="cauta-componente-shortcut"
-                href={s.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-zinc-200 hover:border-blue-500 hover:text-blue-300"
-              >
-                {s.name} ↗
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }

@@ -13,6 +13,8 @@ const MOCK_RESPONSE = {
       title: "Memorie Kingston Fury Beast, 16GB DDR4, 3200MHz CL16",
       price: 515,
       url: "https://hedonia.ro/memorie-kingston-fury-beast-16gb-ddr4-3200mhz-cl16",
+      image: "https://example.com/kingston.jpg",
+      category: "Memorie RAM",
     },
     {
       shopId: "hedonia",
@@ -20,6 +22,8 @@ const MOCK_RESPONSE = {
       title: "Memorie Laptop Sodimm, Samsung, 16GB DDR4 3200",
       price: 450,
       url: "https://hedonia.ro/memorie-laptop-sodimm-samsung-16gb-ddr4-2rx8",
+      image: "https://example.com/samsung.jpg",
+      category: "Memorie RAM",
     },
     {
       shopId: "olx",
@@ -27,16 +31,14 @@ const MOCK_RESPONSE = {
       title: "Memorie RAM 16GB DDR4 Pret Fix",
       price: 297,
       url: "https://www.olx.ro/d/oferta/memorie-ram-16gb-ddr4-ID123.html",
+      image: "https://example.com/olx-ram.jpg",
+      category: "Memorie RAM",
     },
   ],
   shops: [
     { id: "mediagalaxy", name: "Media Galaxy", status: "ok", count: 0 },
     { id: "hedonia", name: "Hedonia", status: "ok", count: 2 },
     { id: "olx", name: "OLX", status: "ok", count: 1 },
-  ],
-  shortcuts: [
-    { id: "emag", name: "eMAG", url: "https://www.emag.ro/search/memorie%20DDR4" },
-    { id: "altex", name: "Altex", url: "https://www.altex.ro/cauta/memorie%20DDR4" },
   ],
   cached: false,
 };
@@ -45,6 +47,11 @@ test.describe("Caută componente (admin)", () => {
   test.use({ storageState: adminState });
 
   test.beforeEach(async ({ page }) => {
+    // Serve a valid 1x1 GIF for product thumbnails (example.com is unreachable).
+    const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64");
+    await page.route("https://example.com/**", (route) =>
+      route.fulfill({ status: 200, contentType: "image/gif", body: gif })
+    );
     await page.route("**/api/cauta-componente*", async (route) => {
       await route.fulfill({
         status: 200,
@@ -75,9 +82,33 @@ test.describe("Caută componente (admin)", () => {
     await page.getByTestId("cauta-componente-shop-hedonia").click();
     await expect(rows).toHaveCount(2);
 
-    // Shortcut links point to prefilled searches on shops without adapters.
-    const shortcut = page.getByTestId("cauta-componente-shortcut").first();
-    await expect(shortcut).toHaveAttribute("href", /emag\.ro\/search\/memorie/);
+    // Product thumbnail, category tag and searched-term highlight are shown.
+    await expect(rows.first().locator("img")).toBeVisible();
+    await expect(rows.first().getByTestId("cauta-componente-category")).toHaveText("Memorie RAM");
+    await expect(rows.first().locator("mark").first()).toContainText(/Memorie|DDR4/i);
+
+    // Price range filter: max 460 keeps only the 450 Hedonia result.
+    await page.getByTestId("cauta-componente-price-max").fill("460");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("450");
+  });
+
+  test("spinner is visible while results load", async ({ page }) => {
+    await page.route("**/api/cauta-componente*", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_RESPONSE),
+      });
+    });
+
+    await page.goto("/cauta-componente");
+    await page.getByTestId("cauta-componente-input").fill("memorie DDR4");
+    await page.getByTestId("cauta-componente-submit").click();
+
+    await expect(page.getByTestId("cauta-componente-loading")).toBeVisible();
+    await expect(page.getByTestId("cauta-componente-row")).toHaveCount(3);
   });
 });
 

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { searchAllShops, type ComponentSearchResponse } from "@/lib/cauta-componente/adapters";
-import { buildShortcuts } from "@/lib/cauta-componente/shops";
 
 export const runtime = "nodejs";
 
@@ -41,12 +40,12 @@ export async function GET(req: Request) {
     const cacheKey = q.toLowerCase();
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return NextResponse.json({ ...hit.data, shortcuts: buildShortcuts(q), cached: true });
+      return NextResponse.json({ ...hit.data, cached: true });
     }
 
     const data = await searchAllShops(q);
     cache.set(cacheKey, { at: Date.now(), data });
-    return NextResponse.json({ ...data, shortcuts: buildShortcuts(q), cached: false });
+    return NextResponse.json({ ...data, cached: false });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Căutarea a eșuat." },
