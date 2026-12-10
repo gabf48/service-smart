@@ -72,11 +72,14 @@ test.describe("Caută componente (admin)", () => {
 
     const rows = page.getByTestId("cauta-componente-row");
     await expect(rows).toHaveCount(3);
-    await expect(rows.first()).toContainText("515");
 
-    // Sort by ascending price: cheapest (OLX, 297) first.
-    await page.getByTestId("cauta-componente-sort").selectOption("price-asc");
+    // Default sort is lowest price first (OLX, 297).
     await expect(rows.first()).toContainText("297");
+
+    // Sorting by descending price puts the most expensive (515) first.
+    await page.getByTestId("cauta-componente-sort").selectOption("price-desc");
+    await expect(rows.first()).toContainText("515");
+    await page.getByTestId("cauta-componente-sort").selectOption("price-asc");
 
     // Shop filter chip narrows to Hedonia only.
     await page.getByTestId("cauta-componente-shop-hedonia").click();

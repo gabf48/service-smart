@@ -5,6 +5,7 @@ import {
   parseMediaGalaxy,
   parseHedonia,
   parseOlx,
+  isUnavailable,
 } from "./adapters";
 import type { ComponentShop } from "./shops";
 import { classifyCategory, filterRelevantResults } from "./relevance";
@@ -88,6 +89,9 @@ test("classifyCategory guesses component categories from titles", () => {
   assert.equal(classifyCategory("SSD Samsung 970 EVO Plus 500GB NVMe"), "SSD / HDD");
   assert.equal(classifyCategory("Program de contabilitate pentru firme"), null); // "ram" must not fire inside "program"
   assert.equal(classifyCategory("Curea ceas piele"), null);
+  // Whole laptops are never mislabeled as the SSD/RAM inside them.
+  assert.equal(classifyCategory("Laptop Lenovo IdeaPad Slim 3 SSD 512GB 16GB RAM"), "Laptop");
+  assert.equal(classifyCategory("Memorie laptop Kingston 16GB DDR4"), "Memorie RAM");
 });
 
 test("filterRelevantResults drops off-topic results", () => {
@@ -105,4 +109,80 @@ test("filterRelevantResults drops off-topic results", () => {
     "memorie DDR4 16GB"
   );
   assert.deepEqual(kept.map((r) => r.title), ["Memorie Kingston 16GB DDR4"]);
+
+  // Random strings must not return unfiltered listings.
+  assert.deepEqual(
+    filterRelevantResults([mk("Memorie Kingston 16GB DDR4")], "xyzqqw").map((r) => r.title),
+    []
+  );
+  assert.deepEqual(
+    filterRelevantResults([mk("Memorie Kingston 16GB DDR4")], "abc def").map((r) => r.title),
+    []
+  );
+
+  // Car bulbs are never shown, whatever the query.
+  assert.deepEqual(
+    filterRelevantResults([mk("Becuri auto xenon H7 6000K")], "xenon").map((r) => r.title),
+    []
+  );
+
+  // Whole laptops are dropped for component searches, kept for laptop searches.
+  assert.deepEqual(
+    filterRelevantResults([mk("Laptop Lenovo SSD 512GB memorie 16GB")], "SSD 512GB memorie").map((r) => r.title),
+    []
+  );
+  assert.deepEqual(
+    filterRelevantResults([mk("Laptop Lenovo SSD 512GB memorie 16GB")], "laptop Lenovo SSD").map((r) => r.title),
+    ["Laptop Lenovo SSD 512GB memorie 16GB"]
+  );
+
+  // Refurbished laptops named by brand line are laptops too.
+  assert.deepEqual(
+    filterRelevantResults([mk("Lenovo ThinkPad E15 Gen 2, AMD Ryzen 5 4500U, 16GB DDR4, 512GB SSD")], "SSD 512GB").map((r) => r.title),
+    []
+  );
+  // ...but a part FOR such a laptop (no CPU/screen signals) is kept.
+  assert.deepEqual(
+    filterRelevantResults([mk("HDD 500GB laptop ThinkPad T480 SATA")], "hdd 500gb").map((r) => r.title),
+    ["HDD 500GB laptop ThinkPad T480 SATA"]
+  );
+
+  assert.deepEqual(
+    filterRelevantResults([mk("Lenovo ThinkBook 15 G2, Intel Core i5-1135G7, 16GB DDR4, 512GB SSD")], "SSD 512GB").map((r) => r.title),
+    []
+  );
+  assert.deepEqual(
+    filterRelevantResults([mk("Procesor Intel Core i5-11350H")], "procesor intel core i5").map((r) => r.title),
+    ["Procesor Intel Core i5-11350H"]
+  );
+
+  // Category shortcut no longer bypasses the two-term rule.
+  assert.deepEqual(
+    filterRelevantResults([mk("Memorie Kingston 32GB DDR5")], "memorie DDR4 16GB").map((r) => r.title),
+    []
+  );
+});
+
+test("unavailable products are detected and excluded", () => {
+  assert.equal(isUnavailable("Stoc epuizat"), true);
+  assert.equal(isUnavailable("Produs indisponibil acum"), true);
+  assert.equal(isUnavailable("Adaugă în coș 899,99 lei"), false);
+
+  const mgHtml = `
+    <div class="product-card">
+      <a class="product-card-link" href="/ro/memorie-p12345.html">
+        <img src="https://media-cdn.mediagalaxy.ro/x.jpg" alt="Memorie Kingston 16GB DDR4" />
+      </a>
+      <span>Stoc epuizat</span>
+      <div class="current-price">899,99 lei</div>
+    </div>`;
+  assert.deepEqual(parseMediaGalaxy(mgHtml, shop("mediagalaxy", "Media Galaxy")), []);
+
+  const hedoniaHtml = `
+    <div class="product-layout">
+      <div class="name"><a href="https://hedonia.ro/memorie-crucial-8gb">Memorie notebook Crucial 8GB DDR4</a></div>
+      <div class="price">229,00 lei</div>
+      <div>Stoc: epuizat</div>
+    </div>`;
+  assert.deepEqual(parseHedonia(hedoniaHtml, shop("hedonia", "Hedonia")), []);
 });

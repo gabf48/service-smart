@@ -1,7 +1,9 @@
 .space-bg {
-  background: url("/space.gif") no-repeat center center;
+  /* Tile the starfield so it repeats along the full page height instead of
+     one giant cover image that stretches/zooms into black on long pages. */
+  background: url("/space.gif") repeat center top;
   background-attachment: fixed;
-  background-size: cover;
+  background-size: 900px auto;
   background-color: #000;
   min-height: 100dvh;
   overflow-x: hidden;

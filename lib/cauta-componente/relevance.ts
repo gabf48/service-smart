@@ -15,6 +15,48 @@ function tokenize(text: string): string[] {
   return normalizeText(text).split(" ").filter(Boolean);
 }
 
+const FULL_LAPTOP_TOKENS = new Set(["laptop", "laptopuri", "notebook", "notebookuri", "macbook", "ultrabook"]);
+
+/** Laptop product lines (ThinkPad, IdeaPad...). Parts mention a model too,
+ *  so these only count together with CPU/screen/refurbished signals. */
+const LAPTOP_MODEL_LINES = new Set([
+  "thinkpad", "ideapad", "elitebook", "probook", "pavilion", "yoga", "legion", "omen",
+  "vostro", "latitude", "precision", "inspiron", "aspire", "nitro", "predator", "spectre",
+  "envy", "surface", "vivobook", "zenbook",
+]);
+const CPU_TOKENS = new Set(["ryzen", "athlon", "core", "i3", "i5", "i7", "i9", "pentium", "celeron"]);
+const STORAGE_OR_RAM_TOKENS = new Set(["ssd", "hdd", "nvme", "ddr3", "ddr4", "ddr5", "ram", "memorie"]);
+/** Titles starting with the part name are components even if they mention a CPU. */
+const COMPONENT_FIRST_TOKENS = new Set([
+  "procesor", "processor", "cpu", "memorie", "ram", "ssd", "hdd", "display", "ecran",
+  "tastatura", "tastaturi", "baterie", "acumulator", "incarcator", "cooler", "ventilator",
+]);
+
+/**
+ * True when the product IS a laptop computer, as opposed to a laptop part
+ * (a memory or keyboard FOR a laptop). Covers titles starting with
+ * "Laptop\u2026"/"Notebook\u2026" as well as refurbished listings named by
+ * brand line ("Lenovo ThinkPad E15, Ryzen 5, 16GB, 512GB SSD\u2026").
+ */
+export function isFullLaptop(title: string): boolean {
+  const tokens = tokenize(title);
+  if (tokens[0] && FULL_LAPTOP_TOKENS.has(tokens[0])) return true;
+  const hasCpu = tokens.some((t) => CPU_TOKENS.has(t));
+  const hasModelLine = tokens.some((t) => LAPTOP_MODEL_LINES.has(t));
+  if (!hasModelLine) {
+    // Generic full-computer shape: CPU + storage/RAM specs, but the title
+    // does not start with a component name ("Lenovo ThinkBook 15 G2,
+    // Intel Core i5, 16GB DDR4, 512GB SSD" vs "Procesor Intel Core i5").
+    const firstIsComponent = tokens[0] ? COMPONENT_FIRST_TOKENS.has(tokens[0]) : false;
+    const hasStorageOrRam = tokens.some((t) => STORAGE_OR_RAM_TOKENS.has(t));
+    return hasCpu && hasStorageOrRam && !firstIsComponent;
+  }
+  const isRefurbished = /refurbished|second hand|resigilat|reconditionat/i.test(title);
+  // Screen size alone is not enough: display parts are titled e.g.
+  // "Display Lenovo IdeaPad 3 15.6" and must not count as full laptops.
+  return hasCpu || isRefurbished;
+}
+
 const CATEGORY_RULES: Array<{ label: string; terms: string[] }> = [
   { label: "Display", terms: ["display", "ecran", "lcd", "matrice", "touchscreen", "digitizer"] },
   { label: "Tastatură", terms: ["tastatura", "tastaturi", "keyboard", "keypad"] },
@@ -36,12 +78,15 @@ const CATEGORY_RULES: Array<{ label: string; terms: string[] }> = [
 
 /**
  * Guesses the component category from a product title (or query).
+ * Whole laptops are classified "Laptop" first, so a laptop listing that
+ * mentions its SSD/RAM specs is never mislabeled as a component.
  * Single-word terms match whole tokens (so "ram" doesn't fire inside
  * "program"); longer terms may also prefix-match declensions.
  */
 export function classifyCategory(title: string): string | null {
   const normalized = normalizeText(title);
   if (!normalized) return null;
+  if (isFullLaptop(title)) return "Laptop";
   const tokens = normalized.split(" ");
   for (const rule of CATEGORY_RULES) {
     for (const term of rule.terms) {
@@ -62,39 +107,68 @@ const QUERY_STOPWORDS = new Set([
   "pentru", "laptop", "notebook", "din", "cel", "cea", "cu", "de", "la", "si", "in", "un", "o", "pe", "gen",
 ]);
 
-/** Strong off-topic signals: drop the result unless the query itself asks for them. */
+/** Off-topic signals: drop the result unless the query itself asks for them. */
 const DENY_WORDS = ["pescuit", "undita", "undite", "boilies", "momeala", "carlige", "pluta pescuit"];
 
-function distinctiveTerms(query: string): string[] {
-  const terms = tokenize(query).filter((t) => t.length >= 3 && !QUERY_STOPWORDS.has(t));
-  const unique = [...new Set(terms)];
-  return unique.filter((t) => t.length >= 4 || /\d/.test(t));
+/**
+ * Never shown, no matter what is searched (car parts etc. have nothing to
+ * do with laptop components and must not appear on the site).
+ */
+const ALWAYS_DENY_PHRASES = ["bec auto", "becuri auto", "far auto", "piese auto", "becuri xenon"];
+const ALWAYS_DENY_TOKENS = new Set(["xenon", "becuri", "bec", "halogen", "autolampa", "autolampe"]);
+
+function isAlwaysDenied(titleNorm: string): boolean {
+  if (ALWAYS_DENY_PHRASES.some((p) => titleNorm.includes(p))) return true;
+  return titleNorm.split(" ").some((t) => ALWAYS_DENY_TOKENS.has(t));
 }
 
 /**
- * Drops results that don't actually match the query (e.g. fishing gear,
- * phone accessories showing up for component searches). A result is kept
- * when at least one distinctive query term appears in its title, and for
- * 3+ distinctive terms at least two must match — unless the category
- * guessed from the query matches the result's category.
+ * Chooses the terms a result title must contain. Short/generic queries
+ * ("hp", "laptop", random 3-letter strings) fall back to looser tokens,
+ * but there is ALWAYS at least one required term — a search can never
+ * return unfiltered shop listings.
+ */
+function matchingTerms(query: string): string[] {
+  const tokens = tokenize(query);
+  const distinctive = [...new Set(tokens.filter((t) => !QUERY_STOPWORDS.has(t) && (t.length >= 4 || /\d/.test(t))))];
+  if (distinctive.length > 0) return distinctive;
+  const fallback = [...new Set(tokens.filter((t) => !QUERY_STOPWORDS.has(t) && t.length >= 2))];
+  if (fallback.length > 0) return fallback;
+  return [...new Set(tokens)]; // query made only of stopwords, e.g. "laptop"
+}
+
+function termMatches(term: string, titleNorm: string, titleTokens: string[]): boolean {
+  if (titleTokens.includes(term)) return true;
+  if (term.length >= 4 && titleTokens.some((t) => t.startsWith(term))) return true;
+  if (/\d/.test(term) && titleNorm.includes(term)) return true;
+  return false;
+}
+
+/**
+ * Drops results that don't actually match the query (random strings,
+ * fishing gear, phone accessories, whole laptops when searching for
+ * parts, car bulbs...). For 3+ search terms at least two must appear
+ * in the title.
  */
 export function filterRelevantResults(results: ShopResult[], query: string): ShopResult[] {
-  const distinct = distinctiveTerms(query);
-  if (distinct.length === 0) return results;
+  const terms = matchingTerms(query).filter((t) => t.length >= 2);
+  if (terms.length === 0) return [];
 
   const queryNorm = normalizeText(query);
-  const queryCategory = classifyCategory(query);
-  const requireTwo = distinct.length >= 3;
+  const queryTokens = queryNorm.split(" ");
+  const queryAsksLaptop = queryTokens.some((t) => FULL_LAPTOP_TOKENS.has(t));
+  const requireTwo = terms.length >= 3;
 
   return results.filter((r) => {
     const titleNorm = normalizeText(r.title);
     const titleTokens = titleNorm.split(" ");
-    const matches = distinct.filter(
-      (t) => titleNorm.includes(t) || titleTokens.some((tok) => tok.startsWith(t))
-    ).length;
 
+    if (isAlwaysDenied(titleNorm)) return false;
+    if (isFullLaptop(r.title) && !queryAsksLaptop) return false;
+
+    const matches = terms.filter((t) => termMatches(t, titleNorm, titleTokens)).length;
     if (matches === 0) return false;
-    if (requireTwo && matches < 2 && !(queryCategory && r.category === queryCategory)) return false;
+    if (requireTwo && matches < 2) return false;
 
     const denied = DENY_WORDS.some((w) => titleNorm.includes(w) && !queryNorm.includes(w));
     if (denied) return false;

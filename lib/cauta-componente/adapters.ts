@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { ADAPTER_SHOPS, type ComponentShop, type ShopResult, type ShopStatus } from "./shops";
-import { classifyCategory, filterRelevantResults } from "./relevance";
+import { classifyCategory, filterRelevantResults, normalizeText } from "./relevance";
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -58,6 +58,19 @@ function cleanTitle(t: string | undefined | null): string {
   return (t ?? "").replace(/\s+/g, " ").trim();
 }
 
+const UNAVAILABLE_PHRASES = ["stoc epuizat", "nu este in stoc", "out of stock", "comanda indisponibila"];
+const UNAVAILABLE_TOKENS = new Set(["epuizat", "indisponibil", "indisponibila", "vandut"]);
+
+/**
+ * True when the card says the product is unavailable/out of stock.
+ * Unavailable products are not shown at all.
+ */
+export function isUnavailable(cardText: string): boolean {
+  const n = ` ${normalizeText(cardText)} `;
+  if (UNAVAILABLE_PHRASES.some((p) => n.includes(` ${p} `) || n.includes(p))) return true;
+  return n.split(" ").some((t) => UNAVAILABLE_TOKENS.has(t));
+}
+
 /**
  * Extracts a usable image URL from an <img> cheerio element: prefers srcset
  * when src is missing or a data: placeholder (common with lazy loading).
@@ -101,6 +114,12 @@ export function parseMediaGalaxy(html: string, shop: ComponentShop): ShopResult[
   const out: ShopResult[] = [];
   $(".product-card").each((_, el) => {
     const card = $(el);
+    if (
+      card.find('[class*="out-of-stock"], [class*="unavailable"]').length > 0 ||
+      isUnavailable(card.text())
+    ) {
+      return;
+    }
     const link = card.find("a.product-card-link").first().length
       ? card.find("a.product-card-link").first()
       : card.find("a[href]").filter((_, a) => /\/p\/[A-Z0-9]+/.test($(a).attr("href") ?? "")).first();
@@ -131,6 +150,7 @@ export function parseHedonia(html: string, shop: ComponentShop): ShopResult[] {
   const out: ShopResult[] = [];
   $(".product-layout").each((_, el) => {
     const card = $(el);
+    if (isUnavailable(card.text())) return;
     const link = card.find(".name a").first();
     // .price may contain "Fără TVA: …" suffix — parsePriceRo takes the first lei amount.
     const price = parsePriceRo(card.find(".price").first().text());
@@ -148,6 +168,7 @@ export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
   const out: ShopResult[] = [];
   $('[data-testid="l-card"]').each((_, el) => {
     const card = $(el);
+    if (isUnavailable(card.text())) return;
     const link = card.find('a[href*="/d/oferta/"]').first();
     const title =
       card.find("h6").first().text() ||

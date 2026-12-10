@@ -54,7 +54,7 @@ function CautaComponenteInner() {
   const [data, setData] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortMode>("relevance");
+  const [sort, setSort] = useState<SortMode>("price-asc");
   const [shopFilter, setShopFilter] = useState<string>("all");
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
