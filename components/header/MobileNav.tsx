@@ -60,6 +60,17 @@ export function MobileNav({
                 Service
               </Link>
             )}
+
+            {isAdmin && (
+              <Link
+                href="/cauta-componente"
+                data-testid="cauta-componente-nav-link-mobile"
+                className={mobileItemClass(isActivePath(pathname, "/cauta-componente"))}
+                onClick={onClose}
+              >
+                Caută componente
+              </Link>
+            )}
           </div>
         </div>
       </div>

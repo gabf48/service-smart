@@ -1,0 +1,194 @@
+import * as cheerio from "cheerio";
+import { ADAPTER_SHOPS, type ComponentShop, type ShopResult, type ShopStatus } from "./shops";
+
+const USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+const FETCH_TIMEOUT_MS = 10_000;
+const MAX_RESULTS_PER_SHOP = 24;
+
+/**
+ * Parses a Romanian price string into a number (lei) or null.
+ * Handles: "2.399,99 lei", "71,00 lei", "20.00 Lei", "229,00 lei Fără TVA: …",
+ * "1 299 lei", "1299 lei", "Gratuit" → 0.
+ */
+export function parsePriceRo(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const normalized = text.replace(/\s+,/g, ",").replace(/\s+/g, " ").trim(); // joins Spartacus split decimals: "2.399 ,99 lei"
+  if (/^gratuit/i.test(normalized)) return 0;
+
+  const m = normalized.match(/(\d{1,3}(?:[.\s]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?|\d+)\s*(?:lei|ron)?/i);
+  // Prefer an explicit lei amount when present.
+  const leiMatch = normalized.match(
+    /(\d{1,3}(?:[.\s]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)\s*(?:lei|ron)/i
+  );
+  const raw = (leiMatch ?? m)?.[1];
+  if (!raw) return null;
+
+  const compact = raw.replace(/\s/g, "");
+  let value: number;
+  if (/^\d{1,3}(\.\d{3})+$/.test(compact)) {
+    value = Number(compact.replace(/\./g, "")); // thousand separators, no decimals
+  } else if (compact.includes(",") && compact.includes(".")) {
+    value = Number(compact.replace(/\./g, "").replace(",", "."));
+  } else if (compact.includes(",")) {
+    value = Number(compact.replace(",", "."));
+  } else {
+    value = Number(compact); // dot-decimal ("20.00") or integer
+  }
+  return Number.isFinite(value) ? value : null;
+}
+
+function firstLeiText($el: { text(): string }): string | null {
+  const text = $el.text().replace(/\s+/g, " ").trim();
+  const m = text.match(/\d[\d\s.,]*\s*(?:lei|ron)/i);
+  return m ? m[0] : null;
+}
+
+function absolute(base: string, href: string | undefined | null): string | null {
+  if (!href) return null;
+  try {
+    return new URL(href, base).toString();
+  } catch {
+    return null;
+  }
+}
+
+function cleanTitle(t: string | undefined | null): string {
+  return (t ?? "").replace(/\s+/g, " ").trim();
+}
+
+function pushResult(
+  out: ShopResult[],
+  shop: ComponentShop,
+  title: string,
+  price: number | null,
+  url: string | null
+) {
+  if (out.length >= MAX_RESULTS_PER_SHOP) return;
+  const t = cleanTitle(title);
+  if (!url || t.length < 8) return;
+  if (out.some((r) => r.url === url)) return;
+  out.push({ shopId: shop.id, shopName: shop.name, title: t, price, url });
+}
+
+export function parseMediaGalaxy(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $(".product-card").each((_, el) => {
+    const card = $(el);
+    const link = card.find("a.product-card-link").first().length
+      ? card.find("a.product-card-link").first()
+      : card.find("a[href]").filter((_, a) => /\/p\/[A-Z0-9]+/.test($(a).attr("href") ?? "")).first();
+    // Title lives in the product image alt inside the link (the card's first
+    // <img> overall is the "Add to Wishlist" icon — avoid it).
+    const title =
+      link.find("img").first().attr("alt") ||
+      link.find("img").first().attr("title") ||
+      card.find('[class*="product-name"], [class*="product-title"]').first().text() ||
+      link.text();
+    // Real price is in .current-price; .lowest-installment-price ("71,00 lei/lună") must be ignored.
+    const priceText =
+      card.find(".current-price").first().text() ||
+      card
+        .find('[class*="price"]')
+        .filter((_, e) => !/installment/i.test($(e).attr("class") ?? "") && /lei|ron/i.test($(e).text()))
+        .first()
+        .text() ||
+      firstLeiText(card);
+    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.mediagalaxy.ro/", link.attr("href")));
+  });
+  return out;
+}
+
+export function parseHedonia(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $(".product-layout").each((_, el) => {
+    const card = $(el);
+    const link = card.find(".name a").first();
+    // .price may contain "Fără TVA: …" suffix — parsePriceRo takes the first lei amount.
+    const price = parsePriceRo(card.find(".price").first().text());
+    pushResult(out, shop, link.text(), price, absolute("https://hedonia.ro/", link.attr("href")));
+  });
+  return out;
+}
+
+export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $('[data-testid="l-card"]').each((_, el) => {
+    const card = $(el);
+    const link = card.find('a[href*="/d/oferta/"]').first();
+    const title =
+      card.find("h6").first().text() ||
+      card.find("img").first().attr("alt") ||
+      link.text();
+    const priceText =
+      card.find('[data-testid="ad-price"]').first().text() || firstLeiText(card);
+    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.olx.ro/", link.attr("href")));
+  });
+  return out;
+}
+
+const PARSERS: Record<string, (html: string, shop: ComponentShop) => ShopResult[]> = {
+  mediagalaxy: parseMediaGalaxy,
+  hedonia: parseHedonia,
+  olx: parseOlx,
+};
+
+async function fetchHtml(url: string): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "ro-RO,ro;q=0.9",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.text();
+    if (/Just a moment|Attention Required/i.test(body.slice(0, 8000))) {
+      throw new Error("Bot protection (Cloudflare)");
+    }
+    return body;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type ComponentSearchResponse = {
+  query: string;
+  results: ShopResult[];
+  shops: ShopStatus[];
+};
+
+/**
+ * Runs all shop adapters in parallel for a query. A failing shop is
+ * reported in `shops` with status "error" and never breaks the whole search.
+ */
+export async function searchAllShops(query: string): Promise<ComponentSearchResponse> {
+  const settled = await Promise.allSettled(
+    ADAPTER_SHOPS.map(async (shop) => {
+      const parser = PARSERS[shop.id];
+      if (!parser) throw new Error(`No parser for shop ${shop.id}`);
+      const html = await fetchHtml(shop.buildSearchUrl(query));
+      return { shop, results: parser(html, shop) };
+    })
+  );
+
+  const results: ShopResult[] = [];
+  const shops: ShopStatus[] = settled.map((s, i) => {
+    const shop = ADAPTER_SHOPS[i];
+    if (s.status === "fulfilled") {
+      results.push(...s.value.results);
+      return { id: shop.id, name: shop.name, status: "ok" as const, count: s.value.results.length };
+    }
+    return { id: shop.id, name: shop.name, status: "error" as const, count: 0 };
+  });
+
+  return { query, results, shops };
+}

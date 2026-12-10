@@ -47,6 +47,16 @@ export function DesktopNav({
           Service
         </Link>
       )}
+
+      {isAdmin && (
+        <Link
+          href="/cauta-componente"
+          data-testid="cauta-componente-nav-link"
+          className={linkClass(isActivePath(pathname, "/cauta-componente"))}
+        >
+          Caută componente
+        </Link>
+      )}
     </nav>
   );
 }
