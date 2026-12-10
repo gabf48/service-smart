@@ -1,0 +1,37 @@
+name: Temp Create Test Users (one-off)
+
+# Temporary one-off job: creates the dedicated E2E test users on the
+# production Supabase project using the existing production secrets.
+# Delete this workflow after the run (script stays: scripts/create-test-users.mjs).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create-test-users:
+    name: Create test users on production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create and verify test users
+        env:
+          SUPABASE_URL: ${{ secrets.PLAYWRIGHT_SUPABASE_URL_PRODUCTION }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_PRODUCTION }}
+          TEST_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
+          TEST_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
+          TEST_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
+        run: node scripts/create-test-users.mjs
