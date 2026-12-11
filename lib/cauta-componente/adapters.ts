@@ -55,7 +55,11 @@ function absolute(base: string, href: string | undefined | null): string | null 
 }
 
 function cleanTitle(t: string | undefined | null): string {
-  return (t ?? "").replace(/\s+/g, " ").trim();
+  return (t ?? "")
+    .replace(/&nbsp;|&#0?160;/gi, " ") // some shops double-encode &nbsp; into titles
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 const UNAVAILABLE_PHRASES = ["stoc epuizat", "nu este in stoc", "out of stock", "comanda indisponibila"];
@@ -182,10 +186,68 @@ export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
   return out;
 }
 
+/**
+ * IT Direct (PrestaShop-like): cards are `article.product-box`; the title sits
+ * in `h5.name a` (title attribute), the price in `.price strong` and the stock
+ * state in `.availability` (e.g. "stoc suficient" / "la comanda").
+ */
+export function parseItDirect(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $("article.product-box").each((_, el) => {
+    const card = $(el);
+    if (isUnavailable(card.text())) return;
+    const link = card.find("h5.name a").first();
+    const title = link.attr("title") || link.text();
+    const price = parsePriceRo(card.find(".price strong").first().text());
+    const image = absolute("https://www.itdirect.ro/", pickImage(card.find("img").first()));
+    pushResult(out, shop, title, price, absolute("https://www.itdirect.ro/", link.attr("href")), image);
+  });
+  return out;
+}
+
+/** Accesorii-Laptop.ro: simple `a.card` tiles with .card-t (title), .card-p (price). */
+export function parseAccesoriiLaptop(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $("a.card").each((_, el) => {
+    const card = $(el);
+    if (isUnavailable(card.text())) return;
+    const title = card.find(".card-t").first().text();
+    const price = parsePriceRo(card.find(".card-p").first().text());
+    const image = absolute("https://accesorii-laptop.ro/", pickImage(card.find("img").first()));
+    pushResult(out, shop, title, price, absolute("https://accesorii-laptop.ro/", card.attr("href")), image);
+  });
+  return out;
+}
+
+/**
+ * QwertyKey (Shopify): the search page embeds the result list in
+ * `a.predictive-search-result` tiles with `.reversed-link` (title) and
+ * `.transcy-money` (price).
+ */
+export function parseQwertyKey(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+  $("a.predictive-search-result").each((_, el) => {
+    const card = $(el);
+    if (isUnavailable(card.text())) return;
+    const title = card.find(".reversed-link").first().text();
+    const price = parsePriceRo(card.find(".transcy-money").first().text());
+    let image = pickImage(card.find("img").first());
+    if (image && image.startsWith("//")) image = `https:${image}`;
+    pushResult(out, shop, title, price, absolute("https://qwertykey.ro/", card.attr("href")), image);
+  });
+  return out;
+}
+
 const PARSERS: Record<string, (html: string, shop: ComponentShop) => ShopResult[]> = {
   mediagalaxy: parseMediaGalaxy,
   hedonia: parseHedonia,
   olx: parseOlx,
+  itdirect: parseItDirect,
+  "accesorii-laptop": parseAccesoriiLaptop,
+  qwertykey: parseQwertyKey,
 };
 
 async function fetchHtml(url: string): Promise<string> {
@@ -221,14 +283,23 @@ export type ComponentSearchResponse = {
 /**
  * Runs all shop adapters in parallel for a query. A failing shop is
  * reported in `shops` with status "error" and never breaks the whole search.
+ * Shops whose search requires ALL terms (e.g. Accesorii-Laptop.ro) get one
+ * retry with the shortened query when the exact one returns nothing; the
+ * relevance filter still judges results against the full query.
  */
 export async function searchAllShops(query: string): Promise<ComponentSearchResponse> {
+  const fallbackQuery = query.trim().split(/\s+/).slice(0, -1).join(" ");
   const settled = await Promise.allSettled(
     ADAPTER_SHOPS.map(async (shop) => {
       const parser = PARSERS[shop.id];
       if (!parser) throw new Error(`No parser for shop ${shop.id}`);
       const html = await fetchHtml(shop.buildSearchUrl(query));
-      return { shop, results: parser(html, shop) };
+      let results = parser(html, shop);
+      if (results.length === 0 && fallbackQuery.length >= 2 && fallbackQuery !== query.trim()) {
+        const retryHtml = await fetchHtml(shop.buildSearchUrl(fallbackQuery));
+        results = parser(retryHtml, shop);
+      }
+      return { shop, results };
     })
   );
 

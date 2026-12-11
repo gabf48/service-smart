@@ -45,4 +45,19 @@ export const ADAPTER_SHOPS: ComponentShop[] = [
     name: "OLX",
     buildSearchUrl: (q) => `https://www.olx.ro/oferte/q-${enc(q)}/`,
   },
+  {
+    id: "itdirect",
+    name: "IT Direct",
+    buildSearchUrl: (q) => `https://www.itdirect.ro/search/?q=${enc(q)}`,
+  },
+  {
+    id: "accesorii-laptop",
+    name: "Accesorii-Laptop.ro",
+    buildSearchUrl: (q) => `https://accesorii-laptop.ro/cauta/?q=${enc(q)}`,
+  },
+  {
+    id: "qwertykey",
+    name: "QwertyKey",
+    buildSearchUrl: (q) => `https://qwertykey.ro/search?q=${enc(q)}`,
+  },
 ];

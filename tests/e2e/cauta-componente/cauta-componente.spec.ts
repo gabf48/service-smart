@@ -39,6 +39,9 @@ const MOCK_RESPONSE = {
     { id: "mediagalaxy", name: "Media Galaxy", status: "ok", count: 0 },
     { id: "hedonia", name: "Hedonia", status: "ok", count: 2 },
     { id: "olx", name: "OLX", status: "ok", count: 1 },
+    { id: "itdirect", name: "IT Direct", status: "ok", count: 0 },
+    { id: "accesorii-laptop", name: "Accesorii-Laptop.ro", status: "ok", count: 0 },
+    { id: "qwertykey", name: "QwertyKey", status: "ok", count: 0 },
   ],
   cached: false,
 };

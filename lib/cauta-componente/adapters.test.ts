@@ -5,6 +5,9 @@ import {
   parseMediaGalaxy,
   parseHedonia,
   parseOlx,
+  parseItDirect,
+  parseAccesoriiLaptop,
+  parseQwertyKey,
   isUnavailable,
 } from "./adapters";
 import type { ComponentShop } from "./shops";
@@ -185,4 +188,57 @@ test("unavailable products are detected and excluded", () => {
       <div>Stoc: epuizat</div>
     </div>`;
   assert.deepEqual(parseHedonia(hedoniaHtml, shop("hedonia", "Hedonia")), []);
+});
+
+test("parseItDirect extracts title, price, image and url", () => {
+  const html = `
+    <article class="product-box item col-xs-6 grid-group-item">
+      <div class="grid-full image text-center">
+        <a href="https://www.itdirect.ro/placi-de-baza/gigabyte/h610i/" title="Placa de baza GIGABYTE H610I DDR4">
+          <img class="img-responsive" src="/images/products/img1/20648/thumbnails/h610i.png" alt="Placa de baza GIGABYTE H610I DDR4" />
+        </a>
+      </div>
+      <h5 class="name"><a href="https://www.itdirect.ro/placi-de-baza/gigabyte/h610i/" title="Placa de baza GIGABYTE H610I DDR4">Placa de baza GIGABYTE H610I DDR4</a></h5>
+      <div class="availability instock">stoc suficient</div>
+      <div class="price margin-bottom-xs clearfix"><div class="pull-left"><strong>658,05 lei</strong></div></div>
+    </article>`;
+  const results = parseItDirect(html, shop("itdirect", "IT Direct"));
+  assert.equal(results.length, 1);
+  assert.equal(results[0].title, "Placa de baza GIGABYTE H610I DDR4");
+  assert.equal(results[0].price, 658.05);
+  assert.equal(results[0].image, "https://www.itdirect.ro/images/products/img1/20648/thumbnails/h610i.png");
+  assert.equal(results[0].url, "https://www.itdirect.ro/placi-de-baza/gigabyte/h610i/");
+  assert.equal(results[0].category, "Placă de bază");
+});
+
+test("parseAccesoriiLaptop extracts card title, price and image", () => {
+  const html = `
+    <a class="card" href="/p/green-cell-baterie-laptop/" >
+      <span class="card-img"><img src="/i/baterie.webp" alt="Green Cell baterie de laptop" /></span>
+      <span class="card-t">Green Cell baterie de laptop, compatibil cu Acer</span>
+      <span class="card-p"><strong>191,99 lei</strong></span>
+    </a>`;
+  const results = parseAccesoriiLaptop(html, shop("accesorii-laptop", "Accesorii-Laptop.ro"));
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 191.99);
+  assert.equal(results[0].image, "https://accesorii-laptop.ro/i/baterie.webp");
+  assert.equal(results[0].url, "https://accesorii-laptop.ro/p/green-cell-baterie-laptop/");
+  assert.equal(results[0].category, "Baterie");
+});
+
+test("parseQwertyKey extracts predictive search results", () => {
+  const html = `
+    <a class="predictive-search-result group" href="/products/qwertykey-h61-pro">
+      <span class="reversed-link">QwertyKey H61 Pro V2 – Tastatura Mecanica Gaming</span>
+      <price-list class="price-list">
+        <sale-price><span class="transcy-money">199,00 LEI</span></sale-price>
+      </price-list>
+      <img src="//qwertykey.ro/cdn/shop/files/h61.webp?v=1" />
+    </a>`;
+  const results = parseQwertyKey(html, shop("qwertykey", "QwertyKey"));
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 199);
+  assert.equal(results[0].image, "https://qwertykey.ro/cdn/shop/files/h61.webp?v=1");
+  assert.equal(results[0].url, "https://qwertykey.ro/products/qwertykey-h61-pro");
+  assert.equal(results[0].category, "Tastatură");
 });
