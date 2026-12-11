@@ -11,6 +11,7 @@ export function MobileMenuButton({
     <button
       type="button"
       onClick={onToggle}
+      data-testid="mobile-menu-button"
       className="shrink-0 rounded-xl border border-white/15 bg-white/10 px-3 py-2 transition hover:bg-white/15 lg:hidden"
       aria-label="Deschide meniul"
       aria-expanded={mobileOpen}

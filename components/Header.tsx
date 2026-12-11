@@ -4,14 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-// import { useAuth } from "@/app/context/useAuth";
 import { PhoneBadge } from "./header/PhoneBadge";
 import { DesktopNav } from "./header/DesktopNav";
 import { MobileMenuButton } from "./header/MobileMenuButton";
 import { MobileNav } from "./header/MobileNav";
 
 export default function Header() {
-  // const { user, role, logout } = useAuth();
   const pathname = usePathname();
 
   const [scrolled, setScrolled] = useState(false);
@@ -69,12 +67,7 @@ export default function Header() {
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <PhoneBadge />
 
-          <DesktopNav
-            pathname={pathname}
-            // user={user}
-            // role={role}
-            // logout={logout}
-          />
+          <DesktopNav pathname={pathname} />
 
           <MobileMenuButton
             mobileOpen={mobileOpen}
@@ -84,13 +77,7 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <MobileNav
-          pathname={pathname}
-          // user={user}
-          // role={role}
-          // logout={logout}
-          onClose={() => setMobileOpen(false)}
-        />
+        <MobileNav pathname={pathname} onClose={() => setMobileOpen(false)} />
       )}
 
       <div className="h-px w-full bg-white/10" />
