@@ -35,7 +35,7 @@ export function ReviewsHero({
               className="text-4xl font-bold leading-tight sm:text-5xl"
               data-testid="reviews-title"
             >
-              Reviews
+              Recenziile clienților Service Smart
             </h1>
           </div>
 

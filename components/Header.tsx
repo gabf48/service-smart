@@ -51,18 +51,20 @@ export default function Header() {
           scrolled ? "py-3" : "py-5",
         ].join(" ")}
       >
-       <h1 className="shrink-0 flex items-center">
-  <Link href="/home" className="flex items-center gap-3">
-  <Image
-    src="/logo2.png"
-    alt="Service Smart"
-    width={420}
-    height={120}
-    className="h-20 md:h-24 w-auto object-contain transition-all duration-300"
-    priority
-  />
-</Link>
-</h1>
+      {/* Logo-ul site-ului este link, nu heading: fiecare pagină are un
+          singur H1 (titlul paginii), iar alt-ul logo-ului diferă de el. */}
+      <div className="shrink-0 flex items-center">
+        <Link href="/home" className="flex items-center gap-3" aria-label="Service Smart — pagina principală">
+          <Image
+            src="/logo2.png"
+            alt=""
+            width={420}
+            height={120}
+            className="h-20 md:h-24 w-auto object-contain transition-all duration-300"
+            priority
+          />
+        </Link>
+      </div>
 
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <PhoneBadge />

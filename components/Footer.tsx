@@ -8,9 +8,10 @@ export default function Footer() {
     <footer className="bg-black border-t border-white/10 text-white mt-16">
       <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-sm">
         
-        {/* Brand */}
+        {/* Brand — nu este heading: același text apare ca logo și în titlul
+            paginii; heading-urile de secțiune din footer (h4) rămân unice. */}
         <div>
-          <h3 className="text-lg font-semibold mb-3">Service Smart</h3>
+          <p className="text-lg font-semibold mb-3">Service Smart</p>
           <p className="text-white/70">
             Reparații laptop & PC în Cluj. Rapid, corect și fără complicații.
           </p>
