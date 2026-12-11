@@ -11,7 +11,6 @@ const adminLinks = [
   { href: "/service", label: "Service", testId: "admin-nav-service" },
   { href: "/cauta-componente", label: "Caută componente", testId: "cauta-componente-nav-link" },
   { href: "/admin/users", label: "Utilizatori", testId: "admin-nav-users" },
-  { href: "/admin/settings", label: "Setări", testId: "admin-nav-settings" },
 ] as const;
 
 export function DesktopNav({

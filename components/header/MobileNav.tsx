@@ -11,7 +11,6 @@ const adminLinks = [
   { href: "/service", label: "Service", testId: "admin-nav-service-mobile" },
   { href: "/cauta-componente", label: "Caută componente", testId: "cauta-componente-nav-link-mobile" },
   { href: "/admin/users", label: "Utilizatori", testId: "admin-nav-users-mobile" },
-  { href: "/admin/settings", label: "Setări", testId: "admin-nav-settings-mobile" },
 ] as const;
 
 export function MobileNav({
