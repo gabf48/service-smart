@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { mobileItemClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
+import { LogoutButton } from "./LogoutButton";
+import { LoginButton } from "./LoginButton";
 
 export function MobileNav({
   pathname,
@@ -15,7 +17,7 @@ export function MobileNav({
   const isAdmin = role === "admin";
 
   return (
-    <div className="border-t border-white/10 bg-black/75 backdrop-blur-xl lg:hidden">
+    <div data-testid="mobile-nav" className="border-t border-white/10 bg-black/75 backdrop-blur-xl lg:hidden">
       <div className="mx-auto max-w-6xl px-4 py-4">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
           <div className="grid grid-cols-1 gap-2">
@@ -71,6 +73,9 @@ export function MobileNav({
                 Caută componente
               </Link>
             )}
+
+            <LogoutButton variant="mobile" />
+            <LoginButton variant="mobile" />
           </div>
         </div>
       </div>

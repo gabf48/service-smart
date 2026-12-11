@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { linkClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
+import { LogoutButton } from "./LogoutButton";
+import { LoginButton } from "./LoginButton";
 
 export function DesktopNav({
   pathname,
@@ -57,6 +59,9 @@ export function DesktopNav({
           Caută componente
         </Link>
       )}
+
+      <LogoutButton variant="desktop" />
+      <LoginButton variant="desktop" />
     </nav>
   );
 }
