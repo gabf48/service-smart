@@ -127,14 +127,29 @@ function isAlwaysDenied(titleNorm: string): boolean {
  * ("hp", "laptop", random 3-letter strings) fall back to looser tokens,
  * but there is ALWAYS at least one required term — a search can never
  * return unfiltered shop listings.
+ *
+ * When the query clearly names a component category (e.g. "memorie"),
+ * the category's other synonyms are added as alternative matches:
+ * "Kit RAM DDR4" is a relevant hit for "memorie DDR4" even though the
+ * word "memorie" never appears in its title.
  */
-function matchingTerms(query: string): string[] {
+function matchingTerms(query: string, queryCategory: string | null): Set<string> {
   const tokens = tokenize(query);
   const distinctive = [...new Set(tokens.filter((t) => !QUERY_STOPWORDS.has(t) && (t.length >= 4 || /\d/.test(t))))];
-  if (distinctive.length > 0) return distinctive;
-  const fallback = [...new Set(tokens.filter((t) => !QUERY_STOPWORDS.has(t) && t.length >= 2))];
-  if (fallback.length > 0) return fallback;
-  return [...new Set(tokens)]; // query made only of stopwords, e.g. "laptop"
+  const chosen =
+    distinctive.length > 0
+      ? distinctive
+      : [...new Set(tokens.filter((t) => !QUERY_STOPWORDS.has(t) && t.length >= 2))];
+  const base = chosen.length > 0 ? chosen : [...new Set(tokens)]; // stopword-only query, e.g. "laptop"
+
+  const terms = new Set(base);
+  if (queryCategory) {
+    const rule = CATEGORY_RULES.find((r) => r.label === queryCategory);
+    for (const syn of rule?.terms ?? []) {
+      if (!syn.includes(" ")) terms.add(syn);
+    }
+  }
+  return terms;
 }
 
 function termMatches(term: string, titleNorm: string, titleTokens: string[]): boolean {
@@ -147,17 +162,20 @@ function termMatches(term: string, titleNorm: string, titleTokens: string[]): bo
 /**
  * Drops results that don't actually match the query (random strings,
  * fishing gear, phone accessories, whole laptops when searching for
- * parts, car bulbs...). For 3+ search terms at least two must appear
- * in the title.
+ * parts, car bulbs...). With 2+ search terms at least two must appear
+ * in the title (so a motherboard mentioning DDR4 is not a memory result).
  */
 export function filterRelevantResults(results: ShopResult[], query: string): ShopResult[] {
-  const terms = matchingTerms(query).filter((t) => t.length >= 2);
-  if (terms.length === 0) return [];
+  const queryCategory = classifyCategory(query);
+  const terms = matchingTerms(query, queryCategory);
+  if (terms.size === 0) return [];
 
   const queryNorm = normalizeText(query);
   const queryTokens = queryNorm.split(" ");
   const queryAsksLaptop = queryTokens.some((t) => FULL_LAPTOP_TOKENS.has(t));
-  const requireTwo = terms.length >= 3;
+  // Number of distinct query terms (category synonyms do not count).
+  const baseTermCount = matchingTerms(query, null).size;
+  const requireTwo = baseTermCount >= 2;
 
   return results.filter((r) => {
     const titleNorm = normalizeText(r.title);
@@ -166,7 +184,14 @@ export function filterRelevantResults(results: ShopResult[], query: string): Sho
     if (isAlwaysDenied(titleNorm)) return false;
     if (isFullLaptop(r.title) && !queryAsksLaptop) return false;
 
-    const matches = terms.filter((t) => termMatches(t, titleNorm, titleTokens)).length;
+    // A result classified in a different component category than the one
+    // the user asked for is dropped even when a spec word matches
+    // ("Placa de baza ... DDR4" is not a "memorie DDR4" result).
+    if (queryCategory && r.category && r.category !== queryCategory && r.category !== "Laptop") {
+      return false;
+    }
+
+    const matches = [...terms].filter((t) => termMatches(t, titleNorm, titleTokens)).length;
     if (matches === 0) return false;
     if (requireTwo && matches < 2) return false;
 

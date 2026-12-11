@@ -95,6 +95,12 @@ test("classifyCategory guesses component categories from titles", () => {
   // Whole laptops are never mislabeled as the SSD/RAM inside them.
   assert.equal(classifyCategory("Laptop Lenovo IdeaPad Slim 3 SSD 512GB 16GB RAM"), "Laptop");
   assert.equal(classifyCategory("Memorie laptop Kingston 16GB DDR4"), "Memorie RAM");
+  assert.equal(classifyCategory("Placa video NVIDIA GeForce RTX 4060"), "Placă video");
+  assert.equal(classifyCategory("Cooler procesor Arctic Freezer 36"), "Cooler / Ventilator");
+  assert.equal(classifyCategory("Webcam Logitech C920 HD Pro"), "Webcam");
+  assert.equal(classifyCategory("Incarcator laptop HP 65W USB-C"), "Încărcător");
+  assert.equal(classifyCategory("Touchpad laptop Lenovo IdeaPad"), "Touchpad");
+  assert.equal(classifyCategory("Procesor Intel Core i5-11350H"), "Procesor");
 });
 
 test("filterRelevantResults drops off-topic results", () => {
@@ -163,6 +169,16 @@ test("filterRelevantResults drops off-topic results", () => {
   assert.deepEqual(
     filterRelevantResults([mk("Memorie Kingston 32GB DDR5")], "memorie DDR4 16GB").map((r) => r.title),
     []
+  );
+
+  // Stopword-only / very short queries still require a real term match.
+  assert.deepEqual(
+    filterRelevantResults([mk("Baterie laptop Dell Inspiron"), mk("Memorie Kingston 16GB")], "laptop").map((r) => r.title),
+    ["Baterie laptop Dell Inspiron"]
+  );
+  assert.deepEqual(
+    filterRelevantResults([mk("Baterie HP 807956-001"), mk("Baterie Dell 35Wh")], "hp").map((r) => r.title),
+    ["Baterie HP 807956-001"]
   );
 });
 

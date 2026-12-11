@@ -116,6 +116,65 @@ test.describe("Caută componente (admin)", () => {
     await expect(page.getByTestId("cauta-componente-loading")).toBeVisible();
     await expect(page.getByTestId("cauta-componente-row")).toHaveCount(3);
   });
+
+  test("query from URL ?q= is prefilled and searched automatically", async ({ page }) => {
+    await page.goto("/cauta-componente?q=memorie%20DDR4");
+
+    await expect(page.getByTestId("cauta-componente-input")).toHaveValue("memorie DDR4");
+    await expect(page.getByTestId("cauta-componente-row")).toHaveCount(3);
+    await expect(page.getByTestId("cauta-componente-row").first()).toContainText("297");
+  });
+
+  test("zero-results state is shown when nothing matches", async ({ page }) => {
+    await page.route("**/api/cauta-componente*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          query: "xyzqqw",
+          results: [],
+          shops: MOCK_RESPONSE.shops.map((s) => ({ ...s, count: 0 })),
+          cached: false,
+        }),
+      });
+    });
+
+    await page.goto("/cauta-componente");
+    await page.getByTestId("cauta-componente-input").fill("xyzqqw");
+    await page.getByTestId("cauta-componente-submit").click();
+
+    await expect(page.getByText(/Niciun rezultat/)).toBeVisible();
+    await expect(page.getByTestId("cauta-componente-row")).toHaveCount(0);
+  });
+
+  test("price-min filter keeps only results at or above the minimum", async ({ page }) => {
+    await page.goto("/cauta-componente");
+    await page.getByTestId("cauta-componente-input").fill("memorie DDR4");
+    await page.getByTestId("cauta-componente-submit").click();
+
+    const rows = page.getByTestId("cauta-componente-row");
+    await expect(rows).toHaveCount(3);
+
+    await page.getByTestId("cauta-componente-price-min").fill("500");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("515");
+  });
+
+  test("API rejects too-short queries with 400 (real route)", async ({ request }) => {
+    const res = await request.get("/api/cauta-componente?q=a");
+    expect(res.status()).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/2 și 100/);
+  });
+});
+
+test.describe("Caută componente API (fără autentificare)", () => {
+  test("anonymous API calls are rejected with 403 (real route)", async ({ request }) => {
+    const res = await request.get("/api/cauta-componente?q=memorie%20DDR4");
+    expect(res.status()).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBeTruthy();
+  });
 });
 
 test.describe("Caută componente (user normal)", () => {
