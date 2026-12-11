@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { linkClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
 import { LoginButton } from "./LoginButton";
+
+const adminLinks = [
+  { href: "/service", label: "Service", testId: "admin-nav-service" },
+  { href: "/cauta-componente", label: "Caută componente", testId: "cauta-componente-nav-link" },
+  { href: "/admin/users", label: "Utilizatori", testId: "admin-nav-users" },
+  { href: "/admin/settings", label: "Setări", testId: "admin-nav-settings" },
+] as const;
 
 export function DesktopNav({
   pathname,
@@ -13,6 +21,7 @@ export function DesktopNav({
 }) {
   const { role } = useAuth();
   const isAdmin = role === "admin";
+  const [adminOpen, setAdminOpen] = useState(false);
 
   return (
     <nav className="hidden items-center gap-2 lg:flex">
@@ -42,22 +51,34 @@ export function DesktopNav({
       </Link>
 
       {isAdmin && (
-        <Link
-          href="/service"
-          className={linkClass(isActivePath(pathname, "/service"))}
-        >
-          Service
-        </Link>
-      )}
+        <div className="relative" onMouseLeave={() => setAdminOpen(false)}>
+          <button
+            type="button"
+            onClick={() => setAdminOpen((v) => !v)}
+            className={linkClass(isActivePath(pathname, "/service") || isActivePath(pathname, "/cauta-componente") || isActivePath(pathname, "/admin"))}
+            aria-label="Meniu Admin"
+            aria-expanded={adminOpen}
+            aria-haspopup="true"
+          >
+            Admin
+          </button>
 
-      {isAdmin && (
-        <Link
-          href="/cauta-componente"
-          data-testid="cauta-componente-nav-link"
-          className={linkClass(isActivePath(pathname, "/cauta-componente"))}
-        >
-          Caută componente
-        </Link>
+          {adminOpen && (
+            <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-black/80 backdrop-blur-xl py-2 shadow-lg z-50">
+              {adminLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  data-testid={link.testId}
+                  className={linkClass(isActivePath(pathname, link.href)) + " block px-4 py-2"}
+                  onClick={() => setAdminOpen(false)}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       <LogoutButton variant="desktop" />
