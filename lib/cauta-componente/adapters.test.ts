@@ -84,6 +84,53 @@ test("parseOlx extracts ad title, price and url", () => {
   assert.equal(results[0].category, "Memorie RAM");
 });
 
+test("parseOlx takes the main photo from the listing state", () => {
+  // OLX renders a placeholder/small thumbnail in the card, but the real photo
+  // (in its biggest pre-scaled variant) is in the prerendered state.
+  const state = JSON.stringify({
+    listing: {
+      listing: {
+        ads: [
+          {
+            urlPath: "/d/oferta/kit-ram-ddr4-16gb-IDl9Y3x.html",
+            photosSet: [
+              "https://frankfurt.apollo.olxcdn.com:443/v1/files/abc-RO/image;s=389x272 1x,https://frankfurt.apollo.olxcdn.com:443/v1/files/abc-RO/image;s=1000x700 3x",
+            ],
+            photos: ["https://frankfurt.apollo.olxcdn.com:443/v1/files/abc-RO/image;s=1824x1368"],
+          },
+        ],
+      },
+    },
+  });
+  const html = `
+    <script>window.__PRERENDERED_STATE__= ${JSON.stringify(state)};</script>
+    <div data-testid="l-card">
+      <a href="/d/oferta/kit-ram-ddr4-16gb-IDl9Y3x.html?search_reason=search">
+        <img src="https://www.olx.ro/app/static/media/no_thumbnail.15f456ec5.svg" alt="Kit RAM DDR4 16GB" />
+        <h6>Kit RAM DDR4 16GB 3200MHz</h6>
+        <span data-testid="ad-price">650 lei</span>
+      </a>
+    </div>`;
+  const results = parseOlx(html, shop("olx", "OLX"));
+  assert.equal(results.length, 1);
+  // The 1000x700 variant from photosSet, without the redundant :443 port.
+  assert.equal(results[0].image, "https://frankfurt.apollo.olxcdn.com/v1/files/abc-RO/image;s=1000x700");
+});
+
+test("parseOlx never shows the no-photo placeholder", () => {
+  const html = `
+    <div data-testid="l-card">
+      <a href="/d/oferta/fara-poza-IDl9Y3x.html">
+        <img src="https://www.olx.ro/app/static/media/no_thumbnail.15f456ec5.svg" alt="Produs fara poza" />
+        <h6>Produs fara poza memorie</h6>
+        <span data-testid="ad-price">100 lei</span>
+      </a>
+    </div>`;
+  const results = parseOlx(html, shop("olx", "OLX"));
+  assert.equal(results.length, 1);
+  assert.equal(results[0].image, null);
+});
+
 test("classifyCategory guesses component categories from titles", () => {
   assert.equal(classifyCategory("Memorie Kingston 16GB DDR4"), "Memorie RAM");
   assert.equal(classifyCategory("Tastatura laptop HP Pavilion 15"), "Tastatură");

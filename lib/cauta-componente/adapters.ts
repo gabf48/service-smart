@@ -167,9 +167,66 @@ export function parseHedonia(html: string, shop: ComponentShop): ShopResult[] {
   return out;
 }
 
+/**
+ * OLX embeds the listing data — including the real photos of every ad — in a
+ * `window.__PRERENDERED_STATE__` JSON blob. The rendered cards only show a
+ * small thumbnail (or a `no_thumbnail.svg` placeholder when the thumbnail is
+ * lazy-rendered), so the main photo is taken from this state instead.
+ * Returns a map of ad path -> photo URL.
+ */
+function extractOlxStatePhotos(html: string): Map<string, string> {
+  const photos = new Map<string, string>();
+  const marker = "window.__PRERENDERED_STATE__=";
+  const start = html.indexOf(marker);
+  if (start === -1) return photos;
+
+  // The value is a JSON-encoded string literal: find its boundaries.
+  let i = start + marker.length;
+  while (i < html.length && /\s/.test(html[i])) i++;
+  if (html[i] !== '"') return photos;
+  let j = i + 1;
+  while (j < html.length) {
+    if (html[j] === "\\") {
+      j += 2;
+      continue;
+    }
+    if (html[j] === '"') break;
+    j++;
+  }
+  if (j >= html.length) return photos;
+
+  try {
+    const state = JSON.parse(JSON.parse(html.slice(i, j + 1)));
+    const ads = state?.listing?.listing?.ads;
+    if (!Array.isArray(ads)) return photos;
+    for (const ad of ads) {
+      const key = ad?.urlPath ?? (ad?.url ? String(ad.url).split("?")[0] : null);
+      if (!key) continue;
+      // photosSet holds pre-scaled variants ("<url> 1x,<url> 2x,<url> 3x");
+      // the last one is the biggest and still small enough to load fast.
+      const set = Array.isArray(ad?.photosSet) ? ad.photosSet[0] : null;
+      let url: string | null = null;
+      if (typeof set === "string" && set.length > 0) {
+        const variants = set.split(",").map((v) => v.trim().replace(/\s+\d+x$/, ""));
+        url = variants[variants.length - 1] ?? variants[0] ?? null;
+      }
+      if (!url && Array.isArray(ad?.photos) && ad.photos.length > 0) {
+        url = String(ad.photos[0]);
+      }
+      if (!url) continue;
+      photos.set(key, url.replace(":443/", "/"));
+    }
+  } catch {
+    // A malformed state blob must not break the listing — fall back to the
+    // thumbnail rendered in the card.
+  }
+  return photos;
+}
+
 export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
   const $ = cheerio.load(html);
   const out: ShopResult[] = [];
+  const statePhotos = extractOlxStatePhotos(html);
   $('[data-testid="l-card"]').each((_, el) => {
     const card = $(el);
     if (isUnavailable(card.text())) return;
@@ -180,8 +237,17 @@ export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
       link.text();
     const priceText =
       card.find('[data-testid="ad-price"]').first().text() || firstLeiText(card);
-    const image = absolute("https://www.olx.ro/", pickImage(card.find("img").first()));
-    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.olx.ro/", link.attr("href")), image);
+    const href = link.attr("href");
+    const path = href ? href.split("?")[0] : null;
+    const cardImage = pickImage(card.find("img").first());
+    // The card thumbnail is either tiny or the "no photo" placeholder —
+    // prefer the real photo from the listing state.
+    const image =
+      (path ? statePhotos.get(path) : null) ??
+      (cardImage && !/no_thumbnail/i.test(cardImage)
+        ? absolute("https://www.olx.ro/", cardImage)
+        : null);
+    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.olx.ro/", href), image);
   });
   return out;
 }
