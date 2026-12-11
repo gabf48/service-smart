@@ -1,0 +1,69 @@
+name: "TEMP Prod Admin Check (delete after use)"
+
+# One-off, read-mostly helper: verifies (and if needed fixes) that
+# gabf48@gmail.com has the admin role in the PRODUCTION Supabase project.
+# Prints only booleans and role names — never secret values.
+# DELETE this workflow after the run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Prod admin role check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check and fix production admin role
+        env:
+          SUPABASE_URL: ${{ secrets.PLAYWRIGHT_SUPABASE_URL_PRODUCTION }}
+          SERVICE_KEY: ${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_PRODUCTION }}
+          TARGET_EMAIL: "gabf48@gmail.com"
+        run: |
+          node << 'EOF'
+          const url = process.env.SUPABASE_URL.replace(/\/$/, "");
+          const key = process.env.SERVICE_KEY;
+          const email = process.env.TARGET_EMAIL;
+          const headers = { apikey: key, Authorization: `Bearer ${key}` };
+
+          async function j(path, opts = {}) {
+            const r = await fetch(url + path, { headers: { ...headers, ...opts.headers }, ...opts });
+            const t = await r.text();
+            let body; try { body = JSON.parse(t); } catch { body = t; }
+            return { status: r.status, body };
+          }
+
+          (async () => {
+            const users = await j(`/auth/v1/admin/users?per_page=200`);
+            const list = users.body?.users ?? [];
+            const user = list.find(u => u.email === email);
+            console.log(`auth_users_total=${list.length}`);
+            console.log(`target_user_exists=${Boolean(user)}`);
+            if (!user) { process.exit(0); }
+
+            const prof = await j(`/rest/v1/profiles?select=id,email,role&id=eq.${user.id}`);
+            const row = Array.isArray(prof.body) ? prof.body[0] : null;
+            console.log(`profile_exists=${Boolean(row)}`);
+            console.log(`current_role=${row?.role ?? "(none)"}`);
+
+            if (row && row.role === "admin") {
+              console.log("RESULT already_admin");
+              process.exit(0);
+            }
+
+            const upd = await j(`/rest/v1/profiles?id=eq.${user.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+              body: JSON.stringify({ role: "admin" }),
+            });
+            console.log(`patch_status=${upd.status}`);
+
+            const verify = await j(`/rest/v1/profiles?select=role&id=eq.${user.id}`);
+            const roleAfter = Array.isArray(verify.body) ? verify.body[0]?.role : "(none)";
+            console.log(`role_after=${roleAfter}`);
+            console.log(roleAfter === "admin" ? "RESULT fixed_to_admin" : "RESULT still_not_admin");
+          })().catch(e => { console.error("ERROR", String(e).slice(0, 200)); process.exit(1); });
+          EOF
