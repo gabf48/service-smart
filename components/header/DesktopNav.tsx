@@ -55,6 +55,7 @@ export function DesktopNav({
           <button
             type="button"
             onClick={() => setAdminOpen((v) => !v)}
+            onMouseEnter={() => setAdminOpen(true)}
             className={linkClass(isActivePath(pathname, "/service") || isActivePath(pathname, "/cauta-componente") || isActivePath(pathname, "/admin"))}
             aria-label="Meniu Admin"
             aria-expanded={adminOpen}
@@ -64,7 +65,7 @@ export function DesktopNav({
           </button>
 
           {adminOpen && (
-            <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-black/80 backdrop-blur-xl py-2 shadow-lg z-50">
+            <div className="absolute left-0 top-full w-48 rounded-xl border border-white/10 bg-black/80 backdrop-blur-xl py-2 shadow-lg z-50" onMouseEnter={() => setAdminOpen(true)} onMouseLeave={() => setAdminOpen(false)}>
               {adminLinks.map((link) => (
                 <Link
                   key={link.href}
