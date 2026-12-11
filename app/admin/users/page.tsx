@@ -34,8 +34,8 @@ export default function AdminUsersPage() {
   const fetchUsers = async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role, created_at, avatar_url, phone, is_active")
-      .order("created_at", { ascending: false });
+      .select("id, email, role, is_active")
+      .order("id", { ascending: false });
     if (!error && data) setUsers(data);
     setLoading(false);
   };
@@ -54,10 +54,8 @@ export default function AdminUsersPage() {
     const { error } = await supabase
       .from("profiles")
       .update({
-        full_name: editingUser.full_name,
         email: editingUser.email,
         role: editingUser.role,
-        phone: editingUser.phone,
         is_active: editingUser.is_active,
       })
       .eq("id", editingUser.id);
@@ -108,14 +106,10 @@ export default function AdminUsersPage() {
                 <tr key={user.id} className="hover:bg-white/5">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      {user.avatar_url ? (
-                        <img src={user.avatar_url} alt="" className="h-8 w-8 rounded-full" />
-                      ) : (
-                        <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-white/50 text-sm font-medium">
-                          {user.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "?"}
-                        </div>
-                      )}
-                      <span className="text-white">{user.full_name || "—"}</span>
+                      <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-white/50 text-sm font-medium">
+                        {user.email?.[0]?.toUpperCase() || "?"}
+                      </div>
+                      <span className="text-white">{user.email.split("@")[0]}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-white/80">{user.email}</td>
@@ -131,9 +125,7 @@ export default function AdminUsersPage() {
                       {user.is_active ? "Activ" : "Inactiv"}
                     </button>
                   </td>
-                  <td className="px-6 py-4 text-white/60 text-sm">
-                    {user.created_at ? new Date(user.created_at).toLocaleDateString("ro-RO") : "—"}
-                  </td>
+                  <td className="px-6 py-4 text-white/60 text-sm">—</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -166,29 +158,11 @@ export default function AdminUsersPage() {
               <h2 className="mb-6 text-xl font-bold text-white">Editează Utilizator</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block mb-1 text-sm font-medium text-white/70">Nume complet</label>
-                  <input
-                    type="text"
-                    value={editingUser.full_name || ""}
-                    onChange={(e) => setEditingUser({ ...editingUser, full_name: e.target.value })}
-                    className="w-full rounded bg-white/10 px-4 py-3 text-white placeholder-white/40 border border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
                   <label className="block mb-1 text-sm font-medium text-white/70">Email</label>
                   <input
                     type="email"
                     value={editingUser.email || ""}
                     onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                    className="w-full rounded bg-white/10 px-4 py-3 text-white placeholder-white/40 border border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block mb-1 text-sm font-medium text-white/70">Telefon</label>
-                  <input
-                    type="tel"
-                    value={editingUser.phone || ""}
-                    onChange={(e) => setEditingUser({ ...editingUser, phone: e.target.value })}
                     className="w-full rounded bg-white/10 px-4 py-3 text-white placeholder-white/40 border border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
