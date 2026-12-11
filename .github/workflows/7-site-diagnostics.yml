@@ -1,0 +1,53 @@
+name: Site Diagnostics
+
+# Manual (and weekly) health report for production/staging: reachability,
+# deployed version, H1 uniqueness, broken images and the "Caută componente"
+# shop adapters. The report lands in the run summary; a shop outage alone
+# never fails the job, but an unreachable site or duplicate/missing H1 does.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to diagnose"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - production
+          - staging
+          - both
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    name: Diagnostics (${{ github.event.inputs.environment || 'both (scheduled)' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: stg
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run diagnostics
+        env:
+          DIAG_PRODUCTION_URL: ${{ secrets.PLAYWRIGHT_BASE_URL_PRODUCTION }}
+          DIAG_STAGING_URL: ${{ secrets.PLAYWRIGHT_BASE_URL_STAGING }}
+        run: npx tsx scripts/diagnostics.ts --env=${{ github.event.inputs.environment || 'both' }}

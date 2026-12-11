@@ -1,0 +1,86 @@
+name: CI Checks
+
+# Fast, cheap gate: unit tests + typecheck + lint + hardcoded-secret scan.
+# Runs on every push to stg/main and every pull request, and can also be
+# run manually against any ref.
+on:
+  push:
+    branches: [stg, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch/tag to check (defaults to the branch you run it from)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Unit tests, typecheck, lint, secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Scan for hardcoded secrets
+        run: |
+          set -e
+          hits=$(grep -rInE "sbp_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}" \
+            --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.next \
+            --exclude-dir=test-results --exclude-dir=playwright-report \
+            --exclude-dir=.auth --exclude-dir=.env.local . \
+            | grep -vE "scripts/diagnostics|\.github/workflows/6-ci-checks|test-users|playwright" || true)
+          if [ -n "$hits" ]; then
+            echo "::error::Hardcoded secrets found in the repository:"
+            echo "$hits" | cut -d: -f1-2 | sed 's/^/  /'
+            echo ""
+            echo "Remove the secret from the code (use env vars / GitHub Secrets)"
+            echo "and ROTATE any key that was ever committed — deleting the file"
+            echo "from HEAD does not remove it from git history."
+            exit 1
+          fi
+          echo "✅ No hardcoded secrets found."
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint (feature modules + scripts)
+        run: npx eslint lib/cauta-componente scripts --quiet
+
+      - name: Lint (legacy code — report only, does not fail the job)
+        run: |
+          npx eslint app components tests/e2e --quiet > lint-legacy.txt 2>&1 || true
+          count=$(grep -cE "error" lint-legacy.txt || true)
+          echo "Legacy lint debt: $count errors (pre-existing, tracked separately)."
+          echo "---"
+          head -40 lint-legacy.txt || true
+          {
+            echo "## Legacy lint report"
+            echo ""
+            echo '```'
+            head -60 lint-legacy.txt
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Unit tests
+        run: npx tsx --test lib/cauta-componente/adapters.test.ts lib/cauta-componente/search.test.ts

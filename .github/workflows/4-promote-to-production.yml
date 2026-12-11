@@ -36,11 +36,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Force main to staging
+      - name: Fast-forward main to staging
         run: |
-          git fetch origin
-          git checkout -B main origin/stg
-          git push origin main --force
+          git fetch origin main stg
+          # Fast-forward only: if main has commits that stg doesn't, the push
+          # is rejected instead of silently discarding them (the old version
+          # force-pushed). Promote from a main that is an ancestor of stg.
+          if ! git merge-base --is-ancestor origin/main origin/stg; then
+            echo "::error::main is not an ancestor of stg — promoting would lose commits."
+            echo "Merge stg into main first (or cherry-pick), then re-run."
+            exit 1
+          fi
+          git push origin origin/stg:main
 
       - name: Summary
         run: |

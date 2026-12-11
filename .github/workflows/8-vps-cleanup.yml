@@ -1,0 +1,87 @@
+name: VPS Cleanup
+
+# Manual (and weekly) cleanup of the VPS: old build/backup directories left
+# behind by deploys and oversized PM2 logs. Only removes deploy leftovers
+# (_build_*, _backup_*, _failed_* siblings of the app dir) older than the
+# retention window; the running app dir itself is never touched.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to clean"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - production
+          - staging
+          - both
+      retention_days:
+        description: "Delete leftovers older than N days"
+        required: true
+        default: "7"
+        type: string
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 05:00 UTC, 7-day retention
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Cleanup (${{ github.event.inputs.target || 'both (scheduled)' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Clean production VPS
+        if: ${{ github.event.inputs.target == 'production' || github.event.inputs.target == 'both' || github.event_name == 'schedule' }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PROD_SSH_HOST }}
+          username: ${{ secrets.PROD_SSH_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            set -e
+            APP_DIR="${{ secrets.PROD_APP_DIR }}"
+            RETENTION_DAYS="${{ github.event.inputs.retention_days || '7' }}"
+            echo "APP_DIR=$APP_DIR retention=${RETENTION_DAYS}d"
+            freed=0
+            for d in "${APP_DIR}"_build_* "${APP_DIR}"_backup_* "${APP_DIR}"_failed_*; do
+              [ -d "$d" ] || continue
+              if [ "$(find "$d" -maxdepth 0 -mtime +"$RETENTION_DAYS" 2>/dev/null | wc -l)" -gt 0 ]; then
+                size=$(du -sm "$d" 2>/dev/null | cut -f1)
+                echo "Removing $d (${size} MB)"
+                rm -rf "$d"
+                freed=$((freed + size))
+              fi
+            done
+            echo "Freed ${freed} MB of build leftovers"
+            pm2 flush 2>/dev/null || echo "pm2 flush skipped"
+            df -h "$APP_DIR" | tail -1
+
+      - name: Clean staging VPS
+        if: ${{ github.event.inputs.target == 'staging' || github.event.inputs.target == 'both' || github.event_name == 'schedule' }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STG_SSH_HOST }}
+          username: ${{ secrets.STG_SSH_USER }}
+          key: ${{ secrets.STG_SSH_KEY }}
+          script: |
+            set -e
+            APP_DIR="${{ secrets.STG_APP_DIR }}"
+            RETENTION_DAYS="${{ github.event.inputs.retention_days || '7' }}"
+            echo "APP_DIR=$APP_DIR retention=${RETENTION_DAYS}d"
+            freed=0
+            for d in "${APP_DIR}"_build_* "${APP_DIR}"_backup_* "${APP_DIR}"_failed_*; do
+              [ -d "$d" ] || continue
+              if [ "$(find "$d" -maxdepth 0 -mtime +"$RETENTION_DAYS" 2>/dev/null | wc -l)" -gt 0 ]; then
+                size=$(du -sm "$d" 2>/dev/null | cut -f1)
+                echo "Removing $d (${size} MB)"
+                rm -rf "$d"
+                freed=$((freed + size))
+              fi
+            done
+            echo "Freed ${freed} MB of build leftovers"
+            pm2 flush 2>/dev/null || echo "pm2 flush skipped"
+            df -h "$APP_DIR" | tail -1

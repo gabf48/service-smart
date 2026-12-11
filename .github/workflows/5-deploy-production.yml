@@ -5,6 +5,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch/tag to deploy to production (defaults to main)"
+        required: false
+        default: "main"
+        type: string
 
 jobs:
   deploy:
@@ -34,7 +40,7 @@ jobs:
             BACKUP_DIR="${APP_DIR}_backup_$(date +%s)"
 
             echo "==> Clone latest code to isolated build directory"
-            git clone --depth 1 --branch main https://github.com/gabf48/service-smart.git "$BUILD_DIR"
+            git clone --depth 1 --branch "${{ inputs.ref || 'main' }}" https://github.com/gabf48/service-smart.git "$BUILD_DIR"
             cd "$BUILD_DIR"
 
             echo "==> Copy environment from current app"
