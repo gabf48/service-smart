@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
+type ComponentType = {
+  id: string;
+  key: string;
+  label: string;
+  icon: string;
+  sort_order: number;
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<any[]>([]);
@@ -12,6 +20,9 @@ export default function AdminUsersPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [editingUser, setEditingUser] = useState<any | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  const [componentTypes, setComponentTypes] = useState<ComponentType[]>([]);
+  const [userComponents, setUserComponents] = useState<string[]>([]);
+  const [showComponents, setShowComponents] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -27,6 +38,7 @@ export default function AdminUsersPage() {
       }
       setIsAdmin(true);
       await fetchUsers();
+      await fetchComponentTypes();
     };
     checkAuth();
   }, [router]);
@@ -40,17 +52,48 @@ export default function AdminUsersPage() {
     setLoading(false);
   };
 
+  const fetchComponentTypes = async () => {
+    const { data, error } = await supabase
+      .from("service_component_types")
+      .select("id, key, label, icon, sort_order")
+      .order("sort_order");
+    if (!error && data) setComponentTypes(data);
+  };
+
+  const fetchUserComponents = async (userId: string) => {
+    const { data, error } = await supabase
+      .from("user_component_access")
+      .select("component_type_id")
+      .eq("user_id", userId);
+    if (!error && data) {
+      setUserComponents(data.map((d) => d.component_type_id));
+    }
+  };
+
   const openEdit = (user: any) => {
     setEditingUser({ ...user });
+    fetchUserComponents(user.id);
   };
 
   const closeEdit = () => {
     setEditingUser(null);
+    setUserComponents([]);
+    setShowComponents(false);
+  };
+
+  const toggleComponent = (componentTypeId: string) => {
+    setUserComponents((prev) =>
+      prev.includes(componentTypeId)
+        ? prev.filter((id) => id !== componentTypeId)
+        : [...prev, componentTypeId]
+    );
   };
 
   const handleSave = async () => {
     if (!editingUser) return;
     setEditLoading(true);
+
+    // Update profile
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -59,7 +102,22 @@ export default function AdminUsersPage() {
         is_active: editingUser.is_active,
       })
       .eq("id", editingUser.id);
+
     if (!error) {
+      // Update component access
+      const { error: compError } = await supabase
+        .from("user_component_access")
+        .delete()
+        .eq("user_id", editingUser.id);
+
+      if (!compError && userComponents.length > 0) {
+        const inserts = userComponents.map((component_type_id) => ({
+          user_id: editingUser.id,
+          component_type_id,
+        }));
+        await supabase.from("user_component_access").insert(inserts);
+      }
+
       await fetchUsers();
       closeEdit();
     }
@@ -187,6 +245,47 @@ export default function AdminUsersPage() {
                     <option value="true">Activ</option>
                     <option value="false">Inactiv</option>
                   </select>
+                </div>
+
+                {/* Component Access Dropdown */}
+                <div>
+                  <label className="block mb-2 text-sm font-medium text-white/70">
+                    Acces Componente ({userComponents.length}/{componentTypes.length})
+                  </label>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      className="w-full rounded bg-white/10 px-4 py-3 text-white border border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500 text-left"
+                      onClick={() => setShowComponents(!showComponents)}
+                    >
+                      <span className="flex items-center justify-between">
+                        {userComponents.length === 0 ? "Selectează componente..." : `${userComponents.length} selectate`}
+                        <svg className={`w-5 h-5 transition-transform ${showComponents ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </span>
+                    </button>
+
+                    {showComponents && (
+                      <div className="absolute z-50 mt-1 w-full max-h-60 overflow-auto rounded-xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-lg">
+                        {componentTypes.map((comp) => (
+                          <label key={comp.id} className="flex items-center gap-3 px-4 py-3 hover:bg-white/5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={userComponents.includes(comp.id)}
+                              onChange={() => toggleComponent(comp.id)}
+                              className="h-4 w-4 rounded border-white/20 bg-white/10 text-blue-500 focus:ring-blue-500"
+                            />
+                            <span className="text-lg">{comp.icon}</span>
+                            <span className="text-white">{comp.label}</span>
+                          </label>
+                        ))}
+                        {componentTypes.length === 0 && (
+                          <div className="px-4 py-3 text-white/50 text-sm">Niciun tip de componentă disponibil</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="mt-6 flex gap-3">
