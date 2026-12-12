@@ -10,9 +10,11 @@ import {
 
 import {
   getUserRole,
+  getAdminMenuAccess,
   getSessionUser,
   onAuthChange,
   signOut,
+  type AdminMenuAccess,
 } from "./authService";
 
 type RoleType = "admin" | "user" | null;
@@ -20,6 +22,7 @@ type RoleType = "admin" | "user" | null;
 type AuthContextType = {
   user: any;
   role: RoleType;
+  adminMenuAccess: AdminMenuAccess;
   loading: boolean;
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
@@ -28,6 +31,7 @@ type AuthContextType = {
 export const AuthContext = createContext<AuthContextType>({
   user: null,
   role: null,
+  adminMenuAccess: {},
   loading: true,
   logout: async () => {},
   refreshAuth: async () => {},
@@ -36,16 +40,22 @@ export const AuthContext = createContext<AuthContextType>({
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<any>(null);
   const [role, setRole] = useState<RoleType>(null);
+  const [adminMenuAccess, setAdminMenuAccess] = useState<AdminMenuAccess>({});
   const [loading, setLoading] = useState(true);
 
   const hydrate = async (sessionUser: any) => {
     if (sessionUser) {
-      const r = await getUserRole(sessionUser.id);
+      const [r, access] = await Promise.all([
+        getUserRole(sessionUser.id),
+        getAdminMenuAccess(sessionUser.id),
+      ]);
       setUser(sessionUser);
       setRole(r);
+      setAdminMenuAccess(access);
     } else {
       setUser(null);
       setRole(null);
+      setAdminMenuAccess({});
     }
     setLoading(false);
   };
@@ -82,13 +92,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await signOut();
     setUser(null);
     setRole(null);
+    setAdminMenuAccess({});
     setLoading(false);
     window.location.href = "/home";
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, role, loading, logout, refreshAuth }}
+      value={{ user, role, adminMenuAccess, loading, logout, refreshAuth }}
     >
       {children}
     </AuthContext.Provider>

@@ -13,8 +13,10 @@ export function MobileNav({
   pathname: string | null;
   onClose: () => void;
 }) {
-  const { role } = useAuth();
+  const { role, adminMenuAccess } = useAuth();
   const isAdmin = role === "admin";
+  const canAccessService = isAdmin && adminMenuAccess.service === true;
+  const canAccessCautaComponente = isAdmin && adminMenuAccess["cauta-componente"] === true;
 
   return (
     <div data-testid="mobile-nav" className="border-t border-white/10 bg-black/75 backdrop-blur-xl lg:hidden">
@@ -53,7 +55,7 @@ export function MobileNav({
               Reviews
             </Link>
 
-            {isAdmin && (
+            {canAccessService && (
               <Link
                 href="/service"
                 className={mobileItemClass(isActivePath(pathname, "/service"))}
@@ -63,7 +65,7 @@ export function MobileNav({
               </Link>
             )}
 
-            {isAdmin && (
+            {canAccessCautaComponente && (
               <Link
                 href="/cauta-componente"
                 data-testid="cauta-componente-nav-link-mobile"

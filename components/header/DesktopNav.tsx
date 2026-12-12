@@ -11,8 +11,10 @@ export function DesktopNav({
 }: {
   pathname: string | null;
 }) {
-  const { role } = useAuth();
+  const { role, adminMenuAccess } = useAuth();
   const isAdmin = role === "admin";
+  const canAccessService = isAdmin && adminMenuAccess.service === true;
+  const canAccessCautaComponente = isAdmin && adminMenuAccess["cauta-componente"] === true;
 
   return (
     <nav className="hidden items-center gap-2 lg:flex">
@@ -41,7 +43,7 @@ export function DesktopNav({
         Recenzii
       </Link>
 
-      {isAdmin && (
+      {canAccessService && (
         <Link
           href="/service"
           className={linkClass(isActivePath(pathname, "/service"))}
@@ -50,7 +52,7 @@ export function DesktopNav({
         </Link>
       )}
 
-      {isAdmin && (
+      {canAccessCautaComponente && (
         <Link
           href="/cauta-componente"
           data-testid="cauta-componente-nav-link"

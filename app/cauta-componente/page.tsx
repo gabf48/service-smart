@@ -279,7 +279,7 @@ function CautaComponenteInner() {
 
 export default function CautaComponentePage() {
   return (
-    <ProtectedRoute role="admin">
+    <ProtectedRoute role="admin" adminMenuKey="cauta-componente">
       <Suspense fallback={null}>
         <CautaComponenteInner />
       </Suspense>

@@ -6,8 +6,9 @@ import { ClientDetail } from "@/components/service/ClientDetail";
 import type { ClientListItem, ServiceStatus, ClientFilters } from "@/lib/service/types";
 import { formatMoney } from "@/lib/service/utils";
 import { listClients, getStatuses, setClientStatus, deleteClient } from "@/lib/service/client";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
-export default function ServicePage() {
+function ServicePageContent() {
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statuses, setStatuses] = useState<ServiceStatus[]>([]);
@@ -291,5 +292,13 @@ export default function ServicePage() {
         />
       )}
     </div>
+  );
+}
+
+export default function ServicePage() {
+  return (
+    <ProtectedRoute role="admin" adminMenuKey="service">
+      <ServicePageContent />
+    </ProtectedRoute>
   );
 }
