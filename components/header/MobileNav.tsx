@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { mobileItemClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
 import { LoginButton } from "./LoginButton";
+
+const adminLinks = [
+  { href: "/service", label: "Service", testId: "admin-nav-service-mobile" },
+  { href: "/cauta-componente", label: "Caută componente", testId: "cauta-componente-nav-link-mobile" },
+  { href: "/admin/users", label: "Utilizatori", testId: "admin-nav-users-mobile" },
+] as const;
 
 export function MobileNav({
   pathname,
@@ -15,6 +22,7 @@ export function MobileNav({
 }) {
   const { role } = useAuth();
   const isAdmin = role === "admin";
+  const [adminOpen, setAdminOpen] = useState(false);
 
   return (
     <div data-testid="mobile-nav" className="border-t border-white/10 bg-black/75 backdrop-blur-xl lg:hidden">
@@ -54,24 +62,34 @@ export function MobileNav({
             </Link>
 
             {isAdmin && (
-              <Link
-                href="/service"
-                className={mobileItemClass(isActivePath(pathname, "/service"))}
-                onClick={onClose}
-              >
-                Service
-              </Link>
-            )}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setAdminOpen((v) => !v)}
+                  className={`${mobileItemClass(isActivePath(pathname, "/service") || isActivePath(pathname, "/cauta-componente") || isActivePath(pathname, "/admin"))} w-full text-left`}
+                  aria-label="Meniu Admin"
+                  aria-expanded={adminOpen}
+                  aria-haspopup="true"
+                >
+                  Admin
+                </button>
 
-            {isAdmin && (
-              <Link
-                href="/cauta-componente"
-                data-testid="cauta-componente-nav-link-mobile"
-                className={mobileItemClass(isActivePath(pathname, "/cauta-componente"))}
-                onClick={onClose}
-              >
-                Caută componente
-              </Link>
+                {adminOpen && (
+                  <div className="ml-4 mt-2 space-y-1 border-l border-white/10 pl-3">
+                    {adminLinks.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        data-testid={link.testId}
+                        className={`${mobileItemClass(isActivePath(pathname, link.href))} text-sm`}
+                        onClick={onClose}
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             <LogoutButton variant="mobile" />
