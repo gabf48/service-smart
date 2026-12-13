@@ -1,4 +1,5 @@
 import { test, expect, uniqueText, clickWithRetry, waitForTableData, fillWithRetry, waitForVisible } from "./service.fixture";
+import type { Page } from "@playwright/test";
 
 test.describe.serial("Service - Table Sorting", () => {
   const testClients: Array<{ name: string; phone: string }> = [];
@@ -27,10 +28,10 @@ test.describe.serial("Service - Table Sorting", () => {
     }
   });
 
-  const getClientRows = (page: ReturnType<typeof test['fixtures']['page']>) =>
+  const getClientRows = (page: Page) =>
     page.locator("tbody tr[data-testid^='service-client-row-']").filter({ hasNotText: "▶" });
 
-  const getColumnValues = async (page: ReturnType<typeof test['fixtures']['page']>, columnIndex: number): Promise<string[]> => {
+  const getColumnValues = async (page: Page, columnIndex: number): Promise<string[]> => {
     const rows = getClientRows(page);
     const values: string[] = [];
     const count = await rows.count();
@@ -41,7 +42,7 @@ test.describe.serial("Service - Table Sorting", () => {
     return values;
   };
 
-  const clickSortHeader = async (page: ReturnType<typeof test['fixtures']['page']>, headerText: string) => {
+  const clickSortHeader = async (page: Page, headerText: string) => {
     const header = page.locator("th", { hasText: headerText }).first();
     await clickWithRetry(header);
     await page.waitForTimeout(300); // Wait for sort to apply
@@ -193,7 +194,7 @@ test.describe.serial("Service - Table Sorting", () => {
 });
 
 test.describe.serial("Service - Sorting with Filters", () => {
-  const getMainClientNames = async (page: ReturnType<typeof test['fixtures']['page']>): Promise<string[]> => {
+  const getMainClientNames = async (page: Page): Promise<string[]> => {
     const rows = page.locator("tbody tr[data-testid^='service-client-row-']").filter({ hasNotText: "▶" });
     const names: string[] = [];
     const count = await rows.count();
