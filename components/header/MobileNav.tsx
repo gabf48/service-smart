@@ -1,10 +1,24 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { mobileItemClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
 import { LoginButton } from "./LoginButton";
+
+type AdminMenuItem = {
+  key: "service" | "cauta-componente" | "admin-users";
+  label: string;
+  href: string;
+  icon: string;
+};
+
+const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
+  { key: "service", label: "Service", href: "/service", icon: "🔧" },
+  { key: "cauta-componente", label: "Caută componente", href: "/cauta-componente", icon: "🔍" },
+  { key: "admin-users", label: "User Management", href: "/admin/users", icon: "👥" },
+];
 
 export function MobileNav({
   pathname,
@@ -15,8 +29,11 @@ export function MobileNav({
 }) {
   const { role, adminMenuAccess } = useAuth();
   const isAdmin = role === "admin";
-  const canAccessService = isAdmin && adminMenuAccess.service === true;
-  const canAccessCautaComponente = isAdmin && adminMenuAccess["cauta-componente"] === true;
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
+
+  const visibleAdminItems = ADMIN_MENU_ITEMS.filter((item) =>
+    isAdmin && adminMenuAccess[item.key] === true
+  );
 
   return (
     <div data-testid="mobile-nav" className="border-t border-white/10 bg-black/75 backdrop-blur-xl lg:hidden">
@@ -55,25 +72,44 @@ export function MobileNav({
               Reviews
             </Link>
 
-            {canAccessService && (
-              <Link
-                href="/service"
-                className={mobileItemClass(isActivePath(pathname, "/service"))}
-                onClick={onClose}
-              >
-                Service
-              </Link>
-            )}
+            {visibleAdminItems.length > 0 && (
+              <div className="border-t border-white/10 pt-2 mt-2">
+                <button
+                  className={mobileItemClass(false) + " flex items-center justify-between w-full"}
+                  onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
+                  aria-haspopup="true"
+                  aria-expanded={isAdminMenuOpen}
+                >
+                  <span className="flex items-center gap-2">
+                    <span>👨‍💼</span>
+                    <span>Admin</span>
+                  </span>
+                  <svg
+                    className={`w-4 h-4 transition-transform ${isAdminMenuOpen ? "rotate-180" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
 
-            {canAccessCautaComponente && (
-              <Link
-                href="/cauta-componente"
-                data-testid="cauta-componente-nav-link-mobile"
-                className={mobileItemClass(isActivePath(pathname, "/cauta-componente"))}
-                onClick={onClose}
-              >
-                Caută componente
-              </Link>
+                {isAdminMenuOpen && (
+                  <div className="ml-6 mt-2 space-y-1 border-l border-white/10 pl-3">
+                    {visibleAdminItems.map((item) => (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        className="flex items-center gap-2 px-2 py-1.5 text-white/70 hover:text-white text-sm"
+                        onClick={onClose}
+                      >
+                        <span>{item.icon}</span>
+                        <span>{item.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             <LogoutButton variant="mobile" />
