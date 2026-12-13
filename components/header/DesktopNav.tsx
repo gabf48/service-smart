@@ -67,7 +67,7 @@ export function DesktopNav({
             </svg>
           </button>
 
-          <div className="absolute right-0 mt-1 w-56 rounded-xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-lg py-1 z-50">
+          <div className="absolute right-0 top-full w-56 rounded-xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-lg py-1 z-50">
             {visibleAdminItems.map((item) => (
               <Link
                 key={item.key}
