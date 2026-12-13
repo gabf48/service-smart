@@ -37,7 +37,18 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
     };
   }
 
-  return (data.admin_menu_access as AdminMenuAccess) || {};
+  const access = data.admin_menu_access;
+
+  // Handle both array format (legacy) and object format
+  if (Array.isArray(access)) {
+    const obj: AdminMenuAccess = {};
+    for (const key of access) {
+      obj[key as keyof AdminMenuAccess] = true;
+    }
+    return obj;
+  }
+
+  return (access as AdminMenuAccess) || {};
 }
 
 export async function getSessionUser() {
