@@ -5,9 +5,15 @@ import { HomeHowWeWork } from "./_components/HomeHowWeWork";
 import { HomeLocation } from "./_components/HomeLocation";
 import { HomeServices } from "./_components/HomeServices";
 import { HomeTestimonials } from "./_components/HomeTestimonials";
+import type { Metadata } from "next";
 
 // Testimonials (incl. Review schema) refresh hourly instead of at build time.
 export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: "Reparații Laptop & PC Cluj-Napoca | Service Smart – Rapid & Garantat",
+  description: "Reparații laptop și PC în Cluj-Napoca. Rapid, corect și fără complicații. Service autorizat, garanție pe piese și muncă. Programare online.",
+};
 
 export default function HomePage() {
   return (
