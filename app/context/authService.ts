@@ -48,7 +48,20 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
     return obj;
   }
 
-  return (access as AdminMenuAccess) || {};
+  // Handle mixed object format (e.g., {0: "service", 1: "cauta-componente", 2: "admin-users", service: true, ...})
+  // Extract only valid keys, ignore numeric indices
+  if (access && typeof access === "object") {
+    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users"];
+    const obj: AdminMenuAccess = {};
+    for (const key of validKeys) {
+      if (access[key] === true) {
+        obj[key] = true;
+      }
+    }
+    return obj;
+  }
+
+  return {};
 }
 
 export async function getSessionUser() {
