@@ -4,8 +4,12 @@ import { classifyCategory, filterRelevantResults, normalizeText } from "./releva
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
-const FETCH_TIMEOUT_MS = 10_000;
+const FETCH_TIMEOUT_MS = 15_000;
 const MAX_RESULTS_PER_SHOP = 24;
+
+function logParserError(shopName: string, error: unknown, context?: string) {
+  console.warn(`[cauta-componente] Parser error for ${shopName}${context ? ` (${context})` : ""}:`, error instanceof Error ? error.message : String(error));
+}
 
 /**
  * Parses a Romanian price string into a number (lei) or null.
@@ -116,35 +120,68 @@ function pushResult(
 export function parseMediaGalaxy(html: string, shop: ComponentShop): ShopResult[] {
   const $ = cheerio.load(html);
   const out: ShopResult[] = [];
-  $(".product-card").each((_, el) => {
-    const card = $(el);
-    if (
-      card.find('[class*="out-of-stock"], [class*="unavailable"]').length > 0 ||
-      isUnavailable(card.text())
-    ) {
-      return;
+
+  // Try multiple card selectors for resilience
+  const cardSelectors = [
+    ".product-card",
+    "[class*='product-card']",
+    "article.product",
+    "[data-product-id]",
+    ".product-item",
+  ];
+
+  let cards = $();
+  for (const sel of cardSelectors) {
+    cards = $(sel);
+    if (cards.length > 0) break;
+  }
+
+  if (cards.length === 0) {
+    logParserError(shop.name, "No product cards found with any selector");
+    return out;
+  }
+
+  cards.each((_, el) => {
+    try {
+      const card = $(el);
+      if (
+        card.find('[class*="out-of-stock"], [class*="unavailable"]').length > 0 ||
+        isUnavailable(card.text())
+      ) {
+        return;
+      }
+
+      // More flexible link finding
+      let link = card.find("a.product-card-link").first();
+      if (!link.length) link = card.find("a[href*='/p/']").first();
+      if (!link.length) link = card.find("a[href]").filter((_, a) => /\/p\/[A-Z0-9]+/.test($(a).attr("href") ?? "")).first();
+      if (!link.length) link = card.find("a[href]").first();
+
+      if (!link.length) return;
+
+      // Multiple title sources
+      const title =
+        link.find("img").first().attr("alt") ||
+        link.find("img").first().attr("title") ||
+        card.find('[class*="product-name"], [class*="product-title"], [class*="name"]').first().text() ||
+        link.text();
+
+      // Multiple price sources
+      const priceText =
+        card.find(".current-price").first().text() ||
+        card.find('[class*="price-main"]').first().text() + card.find('[class*="price-decimal"]').first().text() ||
+        card
+          .find('[class*="price"]')
+          .filter((_, e) => !/installment/i.test($(e).attr("class") ?? "") && /lei|ron/i.test($(e).text()))
+          .first()
+          .text() ||
+        firstLeiText(card);
+
+      const image = absolute("https://www.mediagalaxy.ro/", pickImage(link.find("img").first()));
+      pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.mediagalaxy.ro/", link.attr("href")), image);
+    } catch (e) {
+      logParserError(shop.name, e, "card parsing");
     }
-    const link = card.find("a.product-card-link").first().length
-      ? card.find("a.product-card-link").first()
-      : card.find("a[href]").filter((_, a) => /\/p\/[A-Z0-9]+/.test($(a).attr("href") ?? "")).first();
-    // Title lives in the product image alt inside the link (the card's first
-    // <img> overall is the "Add to Wishlist" icon — avoid it).
-    const title =
-      link.find("img").first().attr("alt") ||
-      link.find("img").first().attr("title") ||
-      card.find('[class*="product-name"], [class*="product-title"]').first().text() ||
-      link.text();
-    // Real price is in .current-price; .lowest-installment-price ("71,00 lei/lună") must be ignored.
-    const priceText =
-      card.find(".current-price").first().text() ||
-      card
-        .find('[class*="price"]')
-        .filter((_, e) => !/installment/i.test($(e).attr("class") ?? "") && /lei|ron/i.test($(e).text()))
-        .first()
-        .text() ||
-      firstLeiText(card);
-    const image = absolute("https://www.mediagalaxy.ro/", pickImage(link.find("img").first()));
-    pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.mediagalaxy.ro/", link.attr("href")), image);
   });
   return out;
 }
@@ -260,14 +297,53 @@ export function parseOlx(html: string, shop: ComponentShop): ShopResult[] {
 export function parseItDirect(html: string, shop: ComponentShop): ShopResult[] {
   const $ = cheerio.load(html);
   const out: ShopResult[] = [];
-  $("article.product-box").each((_, el) => {
-    const card = $(el);
-    if (isUnavailable(card.text())) return;
-    const link = card.find("h5.name a").first();
-    const title = link.attr("title") || link.text();
-    const price = parsePriceRo(card.find(".price strong").first().text());
-    const image = absolute("https://www.itdirect.ro/", pickImage(card.find("img").first()));
-    pushResult(out, shop, title, price, absolute("https://www.itdirect.ro/", link.attr("href")), image);
+
+  // Try multiple card selectors
+  const cardSelectors = [
+    "article.product-box",
+    "[class*='product-box']",
+    ".product-item",
+    "article.product",
+    "[data-product-id]",
+  ];
+
+  let cards = $();
+  for (const sel of cardSelectors) {
+    cards = $(sel);
+    if (cards.length > 0) break;
+  }
+
+  if (cards.length === 0) {
+    logParserError(shop.name, "No product cards found with any selector");
+    return out;
+  }
+
+  cards.each((_, el) => {
+    try {
+      const card = $(el);
+      if (isUnavailable(card.text())) return;
+
+      // More flexible link/title finding
+      let link = card.find("h5.name a").first();
+      if (!link.length) link = card.find(".product-name a, .product-title a, h3 a, h4 a, h5 a, .name a").first();
+      if (!link.length) link = card.find("a[href]").first();
+
+      if (!link.length) return;
+
+      const title = link.attr("title") || link.text() || card.find("[class*='name'], [class*='title']").first().text();
+
+      // Multiple price selectors
+      const priceText =
+        card.find(".price strong").first().text() ||
+        card.find(".price").first().text() ||
+        card.find("[class*='price']").filter((_, e) => /lei|ron/i.test($(e).text())).first().text() ||
+        firstLeiText(card);
+
+      const image = absolute("https://www.itdirect.ro/", pickImage(card.find("img").first()));
+      pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.itdirect.ro/", link.attr("href")), image);
+    } catch (e) {
+      logParserError(shop.name, e, "card parsing");
+    }
   });
   return out;
 }
@@ -276,13 +352,55 @@ export function parseItDirect(html: string, shop: ComponentShop): ShopResult[] {
 export function parseAccesoriiLaptop(html: string, shop: ComponentShop): ShopResult[] {
   const $ = cheerio.load(html);
   const out: ShopResult[] = [];
-  $("a.card").each((_, el) => {
-    const card = $(el);
-    if (isUnavailable(card.text())) return;
-    const title = card.find(".card-t").first().text();
-    const price = parsePriceRo(card.find(".card-p").first().text());
-    const image = absolute("https://accesorii-laptop.ro/", pickImage(card.find("img").first()));
-    pushResult(out, shop, title, price, absolute("https://accesorii-laptop.ro/", card.attr("href")), image);
+
+  // Try multiple card selectors
+  const cardSelectors = [
+    "a.card",
+    "[class*='card']",
+    ".product-card",
+    "article.product",
+    "[data-product]",
+  ];
+
+  let cards = $();
+  for (const sel of cardSelectors) {
+    cards = $(sel);
+    if (cards.length > 0) break;
+  }
+
+  if (cards.length === 0) {
+    logParserError(shop.name, "No product cards found with any selector");
+    return out;
+  }
+
+  cards.each((_, el) => {
+    try {
+      const card = $(el);
+      if (isUnavailable(card.text())) return;
+
+      // Multiple title selectors
+      const title =
+        card.find(".card-t").first().text() ||
+        card.find("[class*='title'], [class*='name'], h3, h4").first().text() ||
+        card.attr("title") ||
+        card.find("img").first().attr("alt") ||
+        card.text().slice(0, 200);
+
+      // Multiple price selectors
+      const priceText =
+        card.find(".card-p").first().text() ||
+        card.find("[class*='price']").first().text() ||
+        firstLeiText(card);
+
+      // Handle both <a> card and wrapper card
+      const href = card.is("a") ? card.attr("href") : card.find("a[href]").first().attr("href");
+      const image = absolute("https://accesorii-laptop.ro/", pickImage(card.find("img").first()));
+
+      if (!href) return;
+      pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://accesorii-laptop.ro/", href), image);
+    } catch (e) {
+      logParserError(shop.name, e, "card parsing");
+    }
   });
   return out;
 }
@@ -331,10 +449,12 @@ async function fetchHtml(url: string): Promise<string> {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.text();
-    if (/Just a moment|Attention Required/i.test(body.slice(0, 8000))) {
+    if (/Just a moment|Attention Required|cf-browser-verification/i.test(body.slice(0, 8000))) {
       throw new Error("Bot protection (Cloudflare)");
     }
     return body;
+  } catch (e) {
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -359,13 +479,18 @@ export async function searchAllShops(query: string): Promise<ComponentSearchResp
     ADAPTER_SHOPS.map(async (shop) => {
       const parser = PARSERS[shop.id];
       if (!parser) throw new Error(`No parser for shop ${shop.id}`);
-      const html = await fetchHtml(shop.buildSearchUrl(query));
-      let results = parser(html, shop);
-      if (results.length === 0 && fallbackQuery.length >= 2 && fallbackQuery !== query.trim()) {
-        const retryHtml = await fetchHtml(shop.buildSearchUrl(fallbackQuery));
-        results = parser(retryHtml, shop);
+      try {
+        const html = await fetchHtml(shop.buildSearchUrl(query));
+        let results = parser(html, shop);
+        if (results.length === 0 && fallbackQuery.length >= 2 && fallbackQuery !== query.trim()) {
+          const retryHtml = await fetchHtml(shop.buildSearchUrl(fallbackQuery));
+          results = parser(retryHtml, shop);
+        }
+        return { shop, results };
+      } catch (e) {
+        logParserError(shop.name, e, "fetch/parse");
+        throw e;
       }
-      return { shop, results };
     })
   );
 
@@ -376,6 +501,10 @@ export async function searchAllShops(query: string): Promise<ComponentSearchResp
       const relevant = filterRelevantResults(s.value.results, query);
       results.push(...relevant);
       return { id: shop.id, name: shop.name, status: "ok" as const, count: relevant.length };
+    }
+    // Log the actual error for debugging
+    if (s.status === "rejected") {
+      console.error(`[cauta-componente] Shop ${shop.name} (${shop.id}) failed:`, s.reason);
     }
     return { id: shop.id, name: shop.name, status: "error" as const, count: 0 };
   });
