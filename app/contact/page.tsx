@@ -1,8 +1,11 @@
 "use client";
 
+import { ContactFAQSchema } from "./ContactFAQSchema";
+
 export default function ContactPage() {
   return (
     <div className="min-h-screen bg-black px-4 py-20 text-white">
+      <ContactFAQSchema />
       <div className="mx-auto max-w-2xl text-center">
         <h1 className="mb-6 text-4xl font-bold">
           Contact rapid
