@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Reparații Laptop & PC Cluj-Napoca | Service Smart – Rapid & Garantat",
+  title: "Reparații Laptop & PC Cluj-Napoca – Rapid & Garantat",
   description: "Reparații laptop și PC în Cluj-Napoca. Rapid, corect și fără complicații. Service autorizat, garanție pe piese și muncă. Programare online.",
 };
 
