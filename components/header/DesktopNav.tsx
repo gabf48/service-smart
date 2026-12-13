@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { linkClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
@@ -27,7 +26,6 @@ export function DesktopNav({
 }) {
   const { role, adminMenuAccess } = useAuth();
   const isAdmin = role === "admin";
-  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
   const visibleAdminItems = ADMIN_MENU_ITEMS.filter((item) =>
     isAdmin && adminMenuAccess[item.key] === true
@@ -61,36 +59,37 @@ export function DesktopNav({
       </Link>
 
       {visibleAdminItems.length > 0 && (
-        <div className="relative" onMouseEnter={() => setIsAdminMenuOpen(true)} onMouseLeave={() => setIsAdminMenuOpen(false)}>
-          <button
-            className={linkClass(false) + " flex items-center gap-1"}
-            onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
-            aria-haspopup="true"
-            aria-expanded={isAdminMenuOpen}
-          >
+        <div className="relative admin-dropdown">
+          <button className={linkClass(false) + " flex items-center gap-1"} aria-haspopup="true">
             Admin
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
-          {isAdminMenuOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-lg py-2 z-50">
-              {visibleAdminItems.map((item) => (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  className="flex items-center gap-2 px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white"
-                  onClick={() => setIsAdminMenuOpen(false)}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="absolute right-0 mt-1 w-56 rounded-xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-lg py-1 z-50">
+            {visibleAdminItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className="flex items-center gap-2 px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
+              </Link>
+            ))}
+          </div>
         </div>
       )}
+
+      <style jsx>{`
+        .admin-dropdown > div:last-child {
+          display: none;
+        }
+        .admin-dropdown:hover > div:last-child {
+          display: block;
+        }
+      `}</style>
 
       <LogoutButton variant="desktop" />
       <LoginButton variant="desktop" />
