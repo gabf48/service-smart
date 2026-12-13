@@ -22,12 +22,22 @@ export async function getUserRole(userId: string): Promise<"admin" | "user"> {
 export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAccess> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("admin_menu_access")
+    .select("role, admin_menu_access")
     .eq("id", userId)
     .single();
 
-  if (error || !data?.admin_menu_access) return {};
-  return data.admin_menu_access as AdminMenuAccess;
+  if (error || !data) return {};
+
+  // If user is admin and admin_menu_access is not set (null/empty), grant all permissions for backwards compatibility
+  if (data.role === "admin" && (!data.admin_menu_access || Object.keys(data.admin_menu_access).length === 0)) {
+    return {
+      service: true,
+      "cauta-componente": true,
+      "admin-users": true,
+    };
+  }
+
+  return (data.admin_menu_access as AdminMenuAccess) || {};
 }
 
 export async function getSessionUser() {
