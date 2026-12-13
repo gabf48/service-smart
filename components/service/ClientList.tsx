@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import type { ClientListItem, ServiceStatus } from "@/lib/service/types";
 import { formatMoney, getStatusBadgeStyle } from "@/lib/service/utils";
+
+type SortField = 'name' | 'status_name' | 'phone' | 'model' | 'total_income' | 'total_expense' | 'profit' | 'created_at' | 'updated_at';
+type SortDirection = 'asc' | 'desc';
 
 interface ClientListProps {
   clients: ClientListItem[];
@@ -11,6 +14,35 @@ interface ClientListProps {
   onClientSelect: (clientId: string) => void;
   onClientStatusChange: (clientId: string, newStatusId: string) => void;
   onClientDelete: (clientId: string) => Promise<void>;
+}
+
+const SORTABLE_FIELDS: SortField[] = ['name', 'status_name', 'phone', 'model', 'total_income', 'total_expense', 'profit', 'created_at', 'updated_at'];
+
+function getSortValue(client: ClientListItem, field: SortField): string | number {
+  switch (field) {
+    case 'name':
+      return client.name.toLowerCase();
+    case 'status_name': {
+      const primary = getPrimaryDeviceStatus(client);
+      return (primary?.status_name || 'Fără status').toLowerCase();
+    }
+    case 'phone':
+      return client.phone;
+    case 'model':
+      return getPrimaryDeviceStatus(client) ? (client.device_statuses?.[0]?.model || '').toLowerCase() : (client.devices || '').toLowerCase();
+    case 'total_income':
+      return client.total_income || 0;
+    case 'total_expense':
+      return client.total_expense || 0;
+    case 'profit':
+      return client.profit || 0;
+    case 'created_at':
+      return client.created_at || '';
+    case 'updated_at':
+      return client.updated_at || '';
+    default:
+      return '';
+  }
 }
 
 function getPrimaryDeviceStatus(client: ClientListItem): { status_name: string; status_color: string } | null {
@@ -48,6 +80,8 @@ export function ClientList({
 }: ClientListProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
+  const [sortField, setSortField] = useState<SortField>('updated_at');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
   const handleDelete = async (clientId: string, clientName: string) => {
     if (!confirm(`Ștergi clientul "${clientName}"? Toate datele asociate vor fi pierdute.`)) return;
@@ -57,6 +91,15 @@ export function ClientList({
       await onClientDelete(clientId);
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
     }
   };
 
@@ -71,6 +114,29 @@ export function ClientList({
 
   const isExpanded = (clientId: string) => expandedClients.has(clientId);
 
+  // Sort clients
+  const sortedClients = useMemo(() => {
+    return [...clients].sort((a, b) => {
+      const aVal = getSortValue(a, sortField);
+      const bVal = getSortValue(b, sortField);
+
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [clients, sortField, sortDirection]);
+
+  const getSortIcon = (field: SortField) => {
+    if (sortField !== field) return '⇅';
+    return sortDirection === 'asc' ? '↑' : '↓';
+  };
+
+  const getSortHeaderClass = (field: SortField) => {
+    const base = 'px-3 py-2 cursor-pointer select-none hover:bg-gray-800 transition-colors';
+    if (sortField === field) return `${base} text-blue-300`;
+    return `${base} text-gray-400`;
+  };
+
   return (
     <div className="w-full">
       {/* Table */}
@@ -82,21 +148,39 @@ export function ClientList({
         <div className="overflow-x-auto rounded-lg border border-gray-700 w-full">
           <table className="w-full text-sm min-w-[1000px]">
             <thead className="bg-gray-900/50">
-              <tr className="text-left text-gray-400">
-                <th className="px-3 py-2">Client</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Telefon</th>
-                <th className="px-3 py-2">Dispozitiv</th>
-                <th className="px-3 py-2 text-right">Încasat</th>
-                <th className="px-3 py-2 text-right">Cheltuit</th>
-                <th className="px-3 py-2 text-right">Profit</th>
-                <th className="px-3 py-2">Creat</th>
-                <th className="px-3 py-2">Actualizat</th>
+              <tr className="text-left">
+                <th className={getSortHeaderClass('name')} onClick={() => handleSort('name')}>
+                  <div className="flex items-center gap-1">Client {getSortIcon('name')}</div>
+                </th>
+                <th className={getSortHeaderClass('status_name')} onClick={() => handleSort('status_name')}>
+                  <div className="flex items-center gap-1 justify-center">Status {getSortIcon('status_name')}</div>
+                </th>
+                <th className={getSortHeaderClass('phone')} onClick={() => handleSort('phone')}>
+                  <div className="flex items-center gap-1">Telefon {getSortIcon('phone')}</div>
+                </th>
+                <th className={getSortHeaderClass('model')} onClick={() => handleSort('model')}>
+                  <div className="flex items-center gap-1">Dispozitiv {getSortIcon('model')}</div>
+                </th>
+                <th className={getSortHeaderClass('total_income')} onClick={() => handleSort('total_income')}>
+                  <div className="flex items-center gap-1 justify-end">Încasat {getSortIcon('total_income')}</div>
+                </th>
+                <th className={getSortHeaderClass('total_expense')} onClick={() => handleSort('total_expense')}>
+                  <div className="flex items-center gap-1 justify-end">Cheltuit {getSortIcon('total_expense')}</div>
+                </th>
+                <th className={getSortHeaderClass('profit')} onClick={() => handleSort('profit')}>
+                  <div className="flex items-center gap-1 justify-end">Profit {getSortIcon('profit')}</div>
+                </th>
+                <th className={getSortHeaderClass('created_at')} onClick={() => handleSort('created_at')}>
+                  <div className="flex items-center gap-1">Creat {getSortIcon('created_at')}</div>
+                </th>
+                <th className={getSortHeaderClass('updated_at')} onClick={() => handleSort('updated_at')}>
+                  <div className="flex items-center gap-1">Actualizat {getSortIcon('updated_at')}</div>
+                </th>
                 <th className="px-3 py-2 text-center">Acțiuni</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
-              {clients.map((c) => {
+              {sortedClients.map((c) => {
                 const deviceStatuses = c.device_statuses || [];
                 const primaryStatus = getPrimaryDeviceStatus(c);
                 const hasMultipleDevices = deviceStatuses.length > 1;
