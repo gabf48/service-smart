@@ -512,11 +512,13 @@ async function fetchHtml(url: string): Promise<string> {
       redirect: "follow",
       signal: controller.signal,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.text();
+    // Check for Cloudflare challenge page regardless of HTTP status
+    // (CF can return 403, 503, or 200 with the challenge page)
     if (/Just a moment|Attention Required|cf-browser-verification/i.test(body.slice(0, 8000))) {
       throw new Error("Bot protection (Cloudflare)");
     }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return body;
   } catch (e) {
     throw e;
