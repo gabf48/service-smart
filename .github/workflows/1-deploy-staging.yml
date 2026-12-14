@@ -79,10 +79,11 @@ jobs:
             cd "$APP_DIR"
             pm2 restart "$PM2_APP" --update-env
 
-            echo "==> Wait for new version to respond"
+            echo "==> Wait for new version to respond (home + service routes)"
             ready=0
-            for i in $(seq 1 30); do
-              if curl -fsS https://stg.service-smart.ro/home > /dev/null 2>&1; then
+            for i in $(seq 1 60); do
+              if curl -fsS https://stg.service-smart.ro/home > /dev/null 2>&1 \
+                 && curl -fsS https://stg.service-smart.ro/service > /dev/null 2>&1; then
                 ready=1
                 break
               fi
