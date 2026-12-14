@@ -425,6 +425,70 @@ export function parseQwertyKey(html: string, shop: ComponentShop): ShopResult[] 
   return out;
 }
 
+/**
+ * Okazii.ro: classifieds site with product listings.
+ * Search results are in .product-item or similar containers.
+ * Title in .product-title a, price in .product-price, link in .product-title a.
+ */
+export function parseOkazii(html: string, shop: ComponentShop): ShopResult[] {
+  const $ = cheerio.load(html);
+  const out: ShopResult[] = [];
+
+  // Try multiple card selectors for resilience
+  const cardSelectors = [
+    ".product-item",
+    "[class*='product-item']",
+    ".listing-item",
+    "[class*='listing-item']",
+    "article.ad",
+    "[data-ad-id]",
+    ".product-card",
+  ];
+
+  let cards = $();
+  for (const sel of cardSelectors) {
+    cards = $(sel);
+    if (cards.length > 0) break;
+  }
+
+  if (cards.length === 0) {
+    logParserError(shop.name, "No product cards found with any selector");
+    return out;
+  }
+
+  cards.each((_, el) => {
+    try {
+      const card = $(el);
+      if (isUnavailable(card.text())) return;
+
+      // Multiple link/title finding strategies
+      let link = card.find(".product-title a, .title a, h3 a, h2 a, .product-name a").first();
+      if (!link.length) link = card.find("a[href*='/oferta/']").first();
+      if (!link.length) link = card.find("a[href]").first();
+
+      if (!link.length) return;
+
+      // Multiple title sources
+      const title =
+        link.attr("title") ||
+        link.find("img").first().attr("alt") ||
+        link.text() ||
+        card.find('[class*="title"], [class*="name"]').first().text();
+
+      // Multiple price sources
+      const priceText =
+        card.find(".product-price, .price, [class*='price']").first().text() ||
+        firstLeiText(card);
+
+      const image = absolute("https://www.okazii.ro/", pickImage(card.find("img").first()));
+      pushResult(out, shop, title, parsePriceRo(priceText), absolute("https://www.okazii.ro/", link.attr("href")), image);
+    } catch (e) {
+      logParserError(shop.name, e, "card parsing");
+    }
+  });
+  return out;
+}
+
 const PARSERS: Record<string, (html: string, shop: ComponentShop) => ShopResult[]> = {
   mediagalaxy: parseMediaGalaxy,
   hedonia: parseHedonia,
@@ -432,6 +496,7 @@ const PARSERS: Record<string, (html: string, shop: ComponentShop) => ShopResult[
   itdirect: parseItDirect,
   "accesorii-laptop": parseAccesoriiLaptop,
   qwertykey: parseQwertyKey,
+  okazii: parseOkazii,
 };
 
 async function fetchHtml(url: string): Promise<string> {

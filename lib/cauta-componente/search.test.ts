@@ -44,6 +44,12 @@ const FIXTURES: Record<string, string> = {
       <span class="reversed-link">QwertyKey H61 Pro Tastatura Mecanica</span>
       <span class="transcy-money">199,00 LEI</span>
     </a>`,
+  "www.okazii.ro": `
+    <div class="product-item">
+      <div class="product-title"><a href="/oferta/memorie-ram-ddr4-16gb-ID1.html" title="Memorie RAM DDR4 16GB 3200MHz">Memorie RAM DDR4 16GB 3200MHz</a></div>
+      <div class="product-price">550,00 lei</div>
+      <img src="/img/ram-okazii.jpg" alt="Memorie RAM" />
+    </div>`,
 };
 
 const realFetch = globalThis.fetch;
@@ -77,7 +83,7 @@ async function run() {
     try {
       const res = await searchAllShops("memorie DDR4");
       assert.equal(res.query, "memorie DDR4");
-      assert.equal(res.shops.length, 6);
+      assert.equal(res.shops.length, 7);
       assert.ok(res.shops.every((s) => s.status === "ok"), "toate magazinele ar trebui sa raspunda");
       // Media Galaxy, Hedonia and OLX match the query; the others do not and
       // must be filtered out by relevance.
@@ -85,6 +91,7 @@ async function run() {
       assert.equal(byShop.mediagalaxy, 1);
       assert.equal(byShop.hedonia, 1);
       assert.equal(byShop.olx, 1);
+      assert.equal(byShop.okazii, 1);
       assert.equal(byShop.itdirect, 0);
       assert.equal(byShop["accesorii-laptop"], 0);
       assert.equal(byShop.qwertykey, 0);
