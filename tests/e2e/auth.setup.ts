@@ -11,7 +11,7 @@ setup("authenticate as admin", async ({ page }) => {
     email,
     password,
     authFile: adminAuthFile,
-    successUrl: /dashboard|reviews|admin/i,
+    successUrl: /dashboard|reviews|admin|service/i,
     label: "Admin",
   });
 });
