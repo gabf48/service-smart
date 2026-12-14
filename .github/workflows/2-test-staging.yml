@@ -51,6 +51,9 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 
+      - name: Clean old auth state
+        run: rm -f tests/e2e/.auth/admin.json tests/e2e/.auth/user.json
+
       - name: Configure environment (by target)
         run: |
           if [ "${{ github.event.inputs.target }}" = "production" ]; then
@@ -68,6 +71,8 @@ jobs:
           if [ "${{ github.event.inputs.suite }}" = "all" ]; then
             npx playwright test
           else
+            # Run auth setup first (setup projects don't have tags, so grep would skip them)
+            npx playwright test --project=setup-admin --project=setup-user
             npx playwright test --grep "@${{ github.event.inputs.suite }}"
           fi
         env:
