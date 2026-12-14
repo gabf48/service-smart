@@ -67,8 +67,10 @@ export function useLoginSubmit() {
       return;
     }
 
-    // Default redirect based on role
-    const defaultRedirect = role === "admin" ? "/dashboard/admin" : "/dashboard/user";
+    // Default redirect to first accessible page for role
+    // Admin: /service (first in DashboardSidebar)
+    // User: /dashboard/user/history (first in both sidebars)
+    const defaultRedirect = role === "admin" ? "/service" : "/dashboard/user/history";
     console.log("DEFAULT REDIRECT TO:", defaultRedirect);
     router.push(defaultRedirect);
   };
