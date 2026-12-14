@@ -24,9 +24,6 @@ export default function DashboardSidebar() {
           <Link href="/service" className="hover:bg-gray-700 px-2 py-1 rounded">
             Service
           </Link>
-          <Link href="/dashboard/admin/users" className="hover:bg-gray-700 px-2 py-1 rounded">
-            Users
-          </Link>
           <Link href="/dashboard/admin/reviews" className="hover:bg-gray-700 px-2 py-1 rounded">
             Reviews
           </Link>

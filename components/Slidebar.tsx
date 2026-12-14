@@ -16,7 +16,6 @@ export default function Sidebar() {
   ];
 
   const adminMenu = [
-    { label: "Users", href: "/dashboard/admin/users" },
     { label: "Contact Requests", href: "/dashboard/admin/contact" },
     { label: "Financiar", href: "/dashboard/admin/financial" },
     { label: "Reviews", href: "/dashboard/admin/reviews" },
