@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { expectLoginFormReady, expectLoginSucceeded } from "./authAssertions";
 
 // StorageState is not exported from @playwright/test, define locally
