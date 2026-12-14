@@ -13,5 +13,6 @@ setup("authenticate as user", async ({ page }) => {
     authFile: userAuthFile,
     successUrl: /dashboard|reviews|user/i,
     label: "User",
+    checkUrl: "/dashboard/user/history",
   });
 });

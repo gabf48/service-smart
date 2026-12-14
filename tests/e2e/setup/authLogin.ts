@@ -45,6 +45,7 @@ export async function loginAndStoreState({
   authFile,
   successUrl,
   label,
+  checkUrl = "/dashboard/user/history",
 }: {
   page: Page;
   email: string;
@@ -52,6 +53,7 @@ export async function loginAndStoreState({
   authFile: string;
   successUrl: RegExp;
   label: string;
+  checkUrl?: string;
 }) {
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
 
@@ -61,14 +63,25 @@ export async function loginAndStoreState({
     localStorage.setItem("cookie-consent", JSON.stringify(consent));
   }, getFullConsent());
 
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
-  await expectLoginFormReady(page);
+  // First, check if already authenticated by visiting a protected page
+  // This handles the case where storageState from previous run persists
+  await page.goto(checkUrl, { waitUntil: "domcontentloaded" });
 
-  await page.getByTestId("login-input-email").fill(email);
-  await page.getByTestId("login-input-password").fill(password);
-  await page.getByTestId("login-submit").click();
+  // If redirected to login, we need to log in
+  if (page.url().includes("/login")) {
+    console.log(`${label}: Not authenticated, performing login...`);
+    await expectLoginFormReady(page);
 
-  await expectLoginSucceeded(page, successUrl, label);
+    await page.getByTestId("login-input-email").fill(email);
+    await page.getByTestId("login-input-password").fill(password);
+    await page.getByTestId("login-submit").click();
+
+    await expectLoginSucceeded(page, successUrl, label);
+  } else {
+    console.log(`${label}: Already authenticated, skipping login`);
+    // Verify we're on a success URL
+    await expect(page).toHaveURL(successUrl);
+  }
 
   // Get storage state (cookies)
   const storageState = await page.context().storageState() as StorageState;

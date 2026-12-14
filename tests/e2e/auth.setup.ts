@@ -13,5 +13,6 @@ setup("authenticate as admin", async ({ page }) => {
     authFile: adminAuthFile,
     successUrl: /dashboard|reviews|admin|service/i,
     label: "Admin",
+    checkUrl: "/service",
   });
 });
