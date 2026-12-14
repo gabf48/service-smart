@@ -52,8 +52,6 @@ export function ServiceFinancialTab({
       description: newTransaction.description || undefined,
       device_id: newTransaction.device_id || undefined,
     };
-    // Close the form immediately; onAddTransaction refetches the client, and a
-    // late setState after that refetch would race with the user's next toggle.
     setNewTransaction({ type: "Încasare", amount: "", category: "", description: "", device_id: "" });
     setShowAddForm(false);
     await onAddTransaction(input);
@@ -91,6 +89,12 @@ export function ServiceFinancialTab({
     if (!deviceId) return "—";
     const device = devices.find(d => d.id === deviceId);
     return device?.model || "—";
+  };
+
+  // Truncate long descriptions
+  const truncateDescription = (desc: string, maxLength = 60): string => {
+    if (desc.length <= maxLength) return desc;
+    return desc.slice(0, maxLength).trim() + "…";
   };
 
   return (
@@ -214,6 +218,8 @@ export function ServiceFinancialTab({
             const color = typeColors[typeName] || "#8b949e";
             const icon = typeIcons[typeName] || "•";
             const deviceName = getDeviceName(tx.device_id);
+            const description = tx.description || "";
+            const truncatedDesc = truncateDescription(description);
 
             return (
               <div key={tx.id} className="bg-gray-800/50 rounded-lg border border-gray-700 overflow-hidden" data-testid={`service-transaction-${tx.id}`}>
@@ -292,36 +298,44 @@ export function ServiceFinancialTab({
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 flex-1 min-w-0">
                         <span
-                          className="px-2 py-1 rounded text-sm font-semibold text-white"
+                          className="px-2 py-1 rounded text-sm font-semibold text-white flex-shrink-0"
                           style={{ backgroundColor: color }}
                           data-testid={`service-transaction-type-${tx.id}`}
                         >
                           {icon} {typeName}
                         </span>
-                        <span className="font-bold text-lg" style={{ color }} data-testid={`service-transaction-amount-${tx.id}`}>
+                        <span className="font-bold text-lg flex-shrink-0" style={{ color }} data-testid={`service-transaction-amount-${tx.id}`}>
                           {formatMoney(tx.amount)}
                         </span>
-                        <span className="px-2 py-0.5 bg-gray-700 rounded text-xs text-gray-300" data-testid={`service-transaction-category-${tx.id}`}>
+                        <span className="px-2 py-0.5 bg-gray-700 rounded text-xs text-gray-300 flex-shrink-0" data-testid={`service-transaction-category-${tx.id}`}>
                           {categoryName}
                         </span>
                         {tx.device_id && (
-                          <span className="px-2 py-0.5 bg-gray-800 rounded text-xs text-gray-400 flex items-center gap-1" data-testid={`service-transaction-device-${tx.id}`}>
+                          <span className="px-2 py-0.5 bg-gray-800 rounded text-xs text-gray-400 flex items-center gap-1 flex-shrink-0" data-testid={`service-transaction-device-${tx.id}`}>
                             📱 {deviceName}
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-4 text-sm text-gray-400 flex-wrap">
-                        <span data-testid={`service-transaction-date-${tx.id}`}>{formatDateShort(tx.created_at)}</span>
-                        {tx.description && <span data-testid={`service-transaction-description-${tx.id}`}>· {tx.description}</span>}
+                      <div className="flex items-center gap-4 text-sm text-gray-400 flex-wrap min-w-0">
+                        <span className="flex-shrink-0" data-testid={`service-transaction-date-${tx.id}`}>{formatDateShort(tx.created_at)}</span>
+                        {description && (
+                          <span
+                            className="truncate max-w-[200px] flex-1 min-w-0"
+                            title={description}
+                            data-testid={`service-transaction-description-${tx.id}`}
+                          >
+                            · {truncatedDesc}
+                          </span>
+                        )}
                         {editMode && (
-                          <div className="flex gap-1 ml-auto">
+                          <div className="flex gap-1 ml-auto flex-shrink-0">
                             <button
                               onClick={() => {
                                 setEditFormData({
                                   type: typeName as "Încasare" | "Cheltuială",
                                   amount: String(tx.amount),
                                   category: categoryName,
-                                  description: tx.description || "",
+                                  description: description,
                                   device_id: tx.device_id || "",
                                 });
                                 setEditingTransactionId(tx.id);
