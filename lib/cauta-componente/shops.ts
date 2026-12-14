@@ -60,4 +60,9 @@ export const ADAPTER_SHOPS: ComponentShop[] = [
     name: "QwertyKey",
     buildSearchUrl: (q) => `https://qwertykey.ro/search?q=${enc(q)}`,
   },
+  {
+    id: "okazii",
+    name: "Okazii.ro",
+    buildSearchUrl: (q) => `https://www.okazii.ro/cauta/${enc(q)}`,
+  },
 ];
