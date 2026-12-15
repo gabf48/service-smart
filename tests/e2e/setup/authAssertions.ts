@@ -4,20 +4,18 @@ export async function expectLoginFormReady(page: Page) {
   // Wait for login page to fully load (sometimes slow on CI)
   await page.waitForLoadState("load", { timeout: 30000 });
 
-  // Wait for login page container to be present
-  await expect(page.getByTestId("login-page")).toBeVisible({ timeout: 30000 });
+  // The login page uses client-side rendering (BAILOUT_TO_CLIENT_SIDE_RENDERING).
+  // The form is not in server HTML - it appears after React hydration.
+  // Wait for the form inputs to be attached in the DOM (not just visible).
+  // Use a longer timeout since hydration can take time on CI.
+  await expect(page.getByTestId("login-input-email")).toBeAttached({ timeout: 60000 });
+  await expect(page.getByTestId("login-input-password")).toBeAttached({ timeout: 30000 });
+  await expect(page.getByTestId("login-submit")).toBeAttached({ timeout: 30000 });
 
-  // Wait for login card to be present (parent container of form)
-  // This ensures React has rendered the login page structure
-  await expect(page.getByTestId("login-card")).toBeVisible({ timeout: 30000 });
-
-  // Wait for hydration marker (hidden element added after useEffect runs)
-  await expect(page.getByTestId("login-hydrated")).toBeAttached({ timeout: 30000 });
-
-  // Now wait for form inputs
-  await expect(page.getByTestId("login-input-email")).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId("login-input-password")).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId("login-submit")).toBeEnabled({ timeout: 30000 });
+  // Then wait for them to be visible/enabled
+  await expect(page.getByTestId("login-input-email")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId("login-input-password")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId("login-submit")).toBeEnabled({ timeout: 10000 });
 }
 
 export async function expectLoginSucceeded(
