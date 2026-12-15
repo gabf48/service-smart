@@ -107,8 +107,8 @@ export async function loginAndStoreState({
   await page.waitForTimeout(3000);
 
   // Reload once more to ensure middleware has run and session is fully established
+  // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
   await page.reload({ waitUntil: "load" });
-  await page.waitForLoadState("networkidle");
   await page.waitForTimeout(5000);
 
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
