@@ -58,6 +58,12 @@ export const test = base.extend({
         console.log("[admin.fixture] Waiting for AuthContext hydration...");
         await page.waitForTimeout(3000);
         console.log("[admin.fixture] AuthContext hydration wait complete");
+
+        // Reload page so AuthContext re-initializes with the restored session
+        // The initial page load happened before setSession, so AuthContext may have loaded without session
+        console.log("[admin.fixture] Reloading page for AuthContext re-initialization...");
+        await page.reload({ waitUntil: "load" });
+        console.log("[admin.fixture] Page reloaded");
       }
       return result;
     };
