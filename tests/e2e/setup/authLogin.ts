@@ -49,33 +49,40 @@ function getFullConsent() {
 }
 
 /**
- * Capture Supabase session from window.__supabase in the browser context.
- * Returns the session object or throws if not available.
+ * Wait for Supabase session to be available AND capture it in a single browser context evaluation.
+ * This avoids race conditions between waitForFunction and page.evaluate.
+ * Returns the session object or throws on timeout.
  */
-async function captureSupabaseSession(page: Page, label: string) {
-  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
-  const supabaseSessionResult = await page.evaluate(async () => {
-    try {
-      if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
-        return { session, error: error?.message || null, hasSupabase: true };
-      } else {
-        return { session: null, error: "window.__supabase not available", hasSupabase: false };
+async function waitForAndCaptureSession(page: Page, label: string, timeout = 60000): Promise<any> {
+  console.log(`${label}: Waiting for and capturing Supabase session...`);
+
+  const session = await page.waitForFunction(async () => {
+    if (typeof window !== "undefined" && (window as any).__supabase) {
+      const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+      if (session) {
+        // Return the session data (serializable)
+        return {
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+          expires_at: session.expires_at,
+          user: session.user,
+        };
       }
-    } catch (e) {
-      return { session: null, error: String(e), hasSupabase: false };
+      if (error) {
+        console.error(`[${label}] Supabase getSession error:`, error.message);
+      }
     }
-  });
+    return null; // Continue waiting
+  }, { timeout });
 
-  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (error: ${supabaseSessionResult.error})` : ""} hasSupabase: ${supabaseSessionResult?.hasSupabase}`;
-  console.log(captureMsg);
-  process.stdout.write(captureMsg + "\n");
-
-  if (!supabaseSessionResult?.session) {
-    throw new Error(`Failed to capture Supabase session: ${supabaseSessionResult?.error || "unknown error"}`);
+  if (!session) {
+    throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
   }
 
-  return supabaseSessionResult.session;
+  console.log(`${label}: Captured supabaseSession: YES`);
+  process.stdout.write(`${label}: Captured supabaseSession: YES\n`);
+
+  return session;
 }
 
 export async function loginAndStoreState({
@@ -127,18 +134,9 @@ export async function loginAndStoreState({
     await page.goto(checkUrl, { waitUntil: "load" });
 
     // Wait for Supabase client to restore session from cookies set by middleware
-    // Poll window.__supabase for session availability
-    await page.waitForFunction(async () => {
-      if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session } } = await (window as any).__supabase.auth.getSession();
-        return !!session;
-      }
-      return false;
-    }, { timeout: 60000 });
-    console.log(`${label}: Supabase session restored (pre-reload)`);
-
-    // CAPTURE SESSION IMMEDIATELY while we know it exists
-    capturedSession = await captureSupabaseSession(page, label);
+    // AND capture it in one atomic operation
+    capturedSession = await waitForAndCaptureSession(page, label);
+    console.log(`${label}: Supabase session captured (pre-reload)`);
 
     // Reload once more to force React to re-render with the restored session
     // The useAuth hook may not have updated its state yet even though session is available
@@ -166,17 +164,8 @@ export async function loginAndStoreState({
     // Even if already authenticated, wait for Supabase session and AuthContext hydration
     // The session might be in cookies/localStorage but AuthContext needs to hydrate
     console.log(`${label}: Waiting for Supabase session (already authenticated)...`);
-    await page.waitForFunction(async () => {
-      if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session } } = await (window as any).__supabase.auth.getSession();
-        return !!session;
-      }
-      return false;
-    }, { timeout: 60000 });
-    console.log(`${label}: Supabase session restored (already authenticated)`);
-
-    // CAPTURE SESSION IMMEDIATELY while we know it exists
-    capturedSession = await captureSupabaseSession(page, label);
+    capturedSession = await waitForAndCaptureSession(page, label);
+    console.log(`${label}: Supabase session captured (already authenticated)`);
 
     // Wait for AuthContext to complete hydration
     await page.waitForTimeout(5000);
