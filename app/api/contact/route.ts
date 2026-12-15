@@ -5,12 +5,12 @@ import { cookies } from "next/headers";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, email, subject, message } = body;
+    const { name, email, phone, subject, message } = body;
 
     // Basic validation
     if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
       return NextResponse.json(
-        { message: "Toate câmpurile sunt obligatorii" },
+        { message: "Toate câmpurile obligatorii trebuie completate" },
         { status: 400 }
       );
     }
@@ -18,6 +18,13 @@ export async function POST(request: NextRequest) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { message: "Email invalid" },
+        { status: 400 }
+      );
+    }
+
+    if (phone?.trim() && !/^\+?[\d\s-]{7,}$/.test(phone.replace(/\s/g, ""))) {
+      return NextResponse.json(
+        { message: "Număr de telefon invalid" },
         { status: 400 }
       );
     }
@@ -46,6 +53,7 @@ export async function POST(request: NextRequest) {
     const { error } = await supabase.from("contacts").insert({
       name: name.trim(),
       email: email.trim().toLowerCase(),
+      phone: phone?.trim() || null,
       subject: subject.trim(),
       message: message.trim(),
       status: "new",

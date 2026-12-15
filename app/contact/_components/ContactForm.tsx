@@ -5,6 +5,8 @@ import { useState } from "react";
 interface FormData {
   name: string;
   email: string;
+  phone: string;
+  countryCode: string;
   subject: string;
   message: string;
 }
@@ -12,14 +14,47 @@ interface FormData {
 interface FormErrors {
   name?: string;
   email?: string;
+  phone?: string;
   subject?: string;
   message?: string;
+}
+
+// Common country codes with flags
+const COUNTRIES = [
+  { code: "RO", dialCode: "+40", name: "România" },
+  { code: "US", dialCode: "+1", name: "SUA" },
+  { code: "GB", dialCode: "+44", name: "Regatul Unit" },
+  { code: "DE", dialCode: "+49", name: "Germania" },
+  { code: "FR", dialCode: "+33", name: "Franța" },
+  { code: "IT", dialCode: "+39", name: "Italia" },
+  { code: "ES", dialCode: "+34", name: "Spania" },
+  { code: "NL", dialCode: "+31", name: "Olanda" },
+  { code: "BE", dialCode: "+32", name: "Belgia" },
+  { code: "AT", dialCode: "+43", name: "Austria" },
+  { code: "CH", dialCode: "+41", name: "Elveția" },
+  { code: "HU", dialCode: "+36", name: "Ungaria" },
+  { code: "MD", dialCode: "+373", name: "Moldova" },
+  { code: "RS", dialCode: "+381", name: "Serbia" },
+  { code: "BG", dialCode: "+359", name: "Bulgaria" },
+  { code: "GR", dialCode: "+30", name: "Grecia" },
+  { code: "TR", dialCode: "+90", name: "Turcia" },
+  { code: "PL", dialCode: "+48", name: "Polonia" },
+  { code: "CZ", dialCode: "+420", name: "Cehia" },
+  { code: "SK", dialCode: "+421", name: "Slovacia" },
+];
+
+function getFlagEmoji(countryCode: string): string {
+  return countryCode
+    .toUpperCase()
+    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 }
 
 export function ContactForm() {
   const [formData, setFormData] = useState<FormData>({
     name: "",
     email: "",
+    phone: "",
+    countryCode: "+40",
     subject: "",
     message: "",
   });
@@ -38,6 +73,10 @@ export function ContactForm() {
       newErrors.email = "Emailul este obligatoriu";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = "Email invalid";
+    }
+
+    if (formData.phone.trim() && !/^\+?[\d\s-]{7,}$/.test(formData.phone)) {
+      newErrors.phone = "Număr de telefon invalid";
     }
 
     if (!formData.subject.trim()) {
@@ -62,11 +101,14 @@ export function ContactForm() {
 
     setStatus("submitting");
 
+    // Combine country code and phone for submission
+    const fullPhone = formData.phone.trim() ? `${formData.countryCode} ${formData.phone.trim()}` : "";
+
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, phone: fullPhone }),
       });
 
       if (!response.ok) {
@@ -75,7 +117,7 @@ export function ContactForm() {
       }
 
       setStatus("success");
-      setFormData({ name: "", email: "", subject: "", message: "" });
+      setFormData({ name: "", email: "", phone: "", countryCode: "+40", subject: "", message: "" });
     } catch (err) {
       setStatus("error");
       setErrorMessage(err instanceof Error ? err.message : "Eroare necunoscută");
@@ -84,8 +126,8 @@ export function ContactForm() {
 
   const handleChange = (field: keyof FormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    if (errors[field as keyof FormErrors]) {
+      setErrors((prev) => ({ ...prev, [field as keyof FormErrors]: undefined }));
     }
   };
 
@@ -145,6 +187,41 @@ export function ContactForm() {
         </div>
 
         <div>
+          <label htmlFor="phone" className="block mb-1 text-sm text-white/70">
+            Telefon (opțional)
+          </label>
+          <div className="flex gap-2">
+            <select
+              id="countryCode"
+              value={formData.countryCode}
+              onChange={(e) => handleChange("countryCode", e.target.value)}
+              className="w-24 rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-white focus:border-white/25 focus:outline-none"
+              disabled={status === "submitting"}
+              aria-label="Cod țară"
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.dialCode}>
+                  {getFlagEmoji(c.code)} {c.dialCode}
+                </option>
+              ))}
+            </select>
+            <input
+              id="phone"
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => handleChange("phone", e.target.value)}
+              className={`flex-1 rounded-xl border px-4 py-3 text-white placeholder:text-white/40 focus:border-white/25 focus:outline-none ${
+                errors.phone ? "border-red-500" : "border-white/10 bg-white/5"
+              }`}
+              placeholder="Numărul tău"
+              disabled={status === "submitting"}
+              aria-invalid={!!errors.phone}
+            />
+          </div>
+          {errors.phone && <p className="mt-1 text-sm text-red-400">{errors.phone}</p>}
+        </div>
+
+        <div>
           <label htmlFor="subject" className="block mb-1 text-sm text-white/70">
             Subiect *
           </label>
@@ -163,6 +240,7 @@ export function ContactForm() {
             <option value="upgrade">⬆️ Upgrade (RAM, SSD, etc.)</option>
             <option value="curatenie">🧹 Curățare + pastă termică</option>
             <option value="diagnostic">🔍 Diagnostic</option>
+            <option value="b2b">🤝 Colaborare B2B</option>
             <option value="altele">📋 Altele</option>
           </select>
           {errors.subject && <p className="mt-1 text-sm text-red-400">{errors.subject}</p>}

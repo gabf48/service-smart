@@ -3,6 +3,7 @@ create table if not exists public.contacts (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   email text not null,
+  phone text,
   subject text not null,
   message text not null,
   status text not null default 'new' check (status in ('new', 'read', 'replied', 'closed')),
