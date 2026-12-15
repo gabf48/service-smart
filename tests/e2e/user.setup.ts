@@ -3,6 +3,9 @@ import { getUserCredentials } from "./setup/authEnv";
 import { loginAndStoreState } from "./setup/authLogin";
 import { userAuthFile } from "./setup/authPaths";
 
+// Increase timeout for auth setup (may need 60s+ for session restoration on /reviews)
+setup.setTimeout(120_000);
+
 setup("authenticate as user", async ({ page }) => {
   const { email, password } = getUserCredentials();
 

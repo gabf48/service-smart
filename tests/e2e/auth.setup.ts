@@ -3,6 +3,9 @@ import { getAdminCredentials } from "./setup/authEnv";
 import { loginAndStoreState } from "./setup/authLogin";
 import { adminAuthFile } from "./setup/authPaths";
 
+// Increase timeout for auth setup (may need 60s+ for session restoration on /reviews)
+setup.setTimeout(120_000);
+
 setup("authenticate as admin", async ({ page }) => {
   const { email, password } = getAdminCredentials();
 
