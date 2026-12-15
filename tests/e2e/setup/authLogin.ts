@@ -274,8 +274,6 @@ export async function loginAndStoreState({
 
     // CRITICAL: Wait for Supabase session to be available in the browser AFTER login
     // The client-side signInWithPassword sets cookies asynchronously.
-    // We must wait for the session to be available before navigating to checkUrl
-    // so that the cookies are sent with the request and middleware can refresh the session.
     console.log(`${label}: Login succeeded, waiting for Supabase session on success page...`);
     await page.waitForFunction(async () => {
       if (typeof window !== "undefined" && (window as any).__supabase) {
@@ -286,20 +284,19 @@ export async function loginAndStoreState({
     }, { timeout: 60000 });
     console.log(`${label}: Supabase session available on success page`);
 
-    // After login redirect (client-side), do a FULL PAGE NAVIGATION to checkUrl
-    // to trigger Next.js middleware which refreshes the Supabase session on the server
-    // Client-side router.push() does NOT trigger middleware
-    console.log(`${label}: Login succeeded, navigating to ${checkUrl} to trigger middleware...`);
-    await page.goto(checkUrl, { waitUntil: "load" });
+    // After login, the app does a client-side router.push() to the redirect URL (e.g., /service).
+    // Client-side navigation does NOT trigger Next.js middleware!
+    // We must wait for the app's client-side redirect to complete, then do a FULL PAGE RELOAD
+    // to trigger middleware which refreshes the Supabase session on the server.
+    console.log(`${label}: Waiting for app's client-side redirect to complete...`);
+    await page.waitForURL(checkUrl, { waitUntil: "load", timeout: 30000 });
+    console.log(`${label}: App redirected to ${checkUrl}, now reloading to trigger middleware...`);
+    await page.reload({ waitUntil: "load" });
 
     // Wait for Supabase client to restore session from cookies set by middleware
     // AND capture it in one atomic operation
     capturedSession = await waitForAndCaptureSession(page, label);
-    console.log(`${label}: Supabase session captured (pre-reload)`);
-
-    // Reload once more to force React to re-render with the restored session
-    // The useAuth hook may not have updated its state yet even though session is available
-    await page.reload({ waitUntil: "load" });
+    console.log(`${label}: Supabase session captured`);
 
     // CRITICAL: After reload, a NEW Supabase client is created in the browser.
     // We must wait for THIS client to read the cookies and restore the session.
