@@ -10,6 +10,7 @@ if (fs.existsSync(authFilePath)) {
   try {
     const authData = JSON.parse(fs.readFileSync(authFilePath, "utf-8"));
     supabaseSession = authData.supabaseSession;
+    console.log("[user.fixture] Loaded supabaseSession:", supabaseSession ? "YES" : "NO");
   } catch {
     // Ignore errors
   }
@@ -26,14 +27,26 @@ export const test = base.extend({
       const result = await originalGoto(url, options);
       // Restore Supabase session if we have one
       if (supabaseSession) {
-        await page.evaluate((session) => {
+        await page.evaluate(async (session) => {
           if (typeof window !== "undefined" && (window as any).__supabase) {
-            return (window as any).__supabase.auth.setSession({
+            const { error } = await (window as any).__supabase.auth.setSession({
               access_token: session.access_token,
               refresh_token: session.refresh_token,
             });
+            if (error) console.error("[user.fixture] setSession error:", error.message);
+            return { success: !error };
           }
+          return { success: false, reason: "no __supabase" };
         }, supabaseSession);
+
+        // Wait for session to be established
+        await page.waitForFunction(async () => {
+          if (typeof window !== "undefined" && (window as any).__supabase) {
+            const { data: { session } } = await (window as any).__supabase.auth.getSession();
+            return !!session;
+          }
+          return false;
+        }, { timeout: 10000 }).catch(() => {});
       }
       return result;
     };
