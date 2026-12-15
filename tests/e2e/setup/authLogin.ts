@@ -152,7 +152,7 @@ export async function loginAndStoreState({
 
   // Also capture the Supabase session from the browser for reliable restoration
   // This works around HttpOnly cookies not being captured by Playwright's storageState
-  const supabaseSession = await page.evaluate(async () => {
+  const supabaseSessionResult = await page.evaluate(async () => {
     try {
       // Try to get the session from the Supabase client if available on window
       if (typeof window !== "undefined" && (window as any).__supabase) {
@@ -165,7 +165,19 @@ export async function loginAndStoreState({
       return { session: null, error: String(e), hasSupabase: false };
     }
   });
-  console.log(`${label}: Captured supabaseSession:`, supabaseSession?.session ? "YES" : "NO", supabaseSession?.error ? `(${supabaseSession.error})` : "");
+
+  // Log to both console and test info for visibility in CI
+  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (${supabaseSessionResult.error})` : ""}`;
+  console.log(captureMsg);
+  // Also use process.stdout to ensure visibility
+  process.stdout.write(captureMsg + "\n");
+
+  // Fail visibly if session capture failed
+  if (!supabaseSessionResult?.session) {
+    throw new Error(`Failed to capture Supabase session: ${supabaseSessionResult?.error || "unknown error"}`);
+  }
+
+  const supabaseSession = supabaseSessionResult.session;
 
   // Also capture localStorage for cookie consent
   const localStorageData = await page.evaluate(() => {
