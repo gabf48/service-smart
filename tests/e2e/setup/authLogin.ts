@@ -79,6 +79,10 @@ export async function loginAndStoreState({
     await page.getByTestId("login-submit").click();
 
     await expectLoginSucceeded(page, successUrl, label);
+
+    // Force a full page reload after login redirect to ensure Supabase session cookies are sent
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(1000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
@@ -93,7 +97,7 @@ export async function loginAndStoreState({
   // Dashboard pages may not show the Header due to custom layouts
   await page.goto(verifyUrl, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(2000);
 
   // Verify user is actually logged in by checking for logout button
   await expect(page.getByTestId("logout-button")).toBeVisible({ timeout: 15000 });
