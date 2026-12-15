@@ -272,6 +272,20 @@ export async function loginAndStoreState({
 
     await expectLoginSucceeded(page, successUrl, label);
 
+    // CRITICAL: Wait for Supabase session to be available in the browser AFTER login
+    // The client-side signInWithPassword sets cookies asynchronously.
+    // We must wait for the session to be available before navigating to checkUrl
+    // so that the cookies are sent with the request and middleware can refresh the session.
+    console.log(`${label}: Login succeeded, waiting for Supabase session on success page...`);
+    await page.waitForFunction(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return !!session;
+      }
+      return false;
+    }, { timeout: 60000 });
+    console.log(`${label}: Supabase session available on success page`);
+
     // After login redirect (client-side), do a FULL PAGE NAVIGATION to checkUrl
     // to trigger Next.js middleware which refreshes the Supabase session on the server
     // Client-side router.push() does NOT trigger middleware
