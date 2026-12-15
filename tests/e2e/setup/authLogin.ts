@@ -233,28 +233,11 @@ export async function loginAndStoreState({
     console.log(`${label}: After loading - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
   }
 
-  // If neither logout-button nor login-form found after loading, wait for Supabase session
-  // This handles public pages (like /reviews) where authenticated user's session restores after initial load
+  // If no auth indicators found (public page like /reviews, or unauthenticated user),
+  // navigate to /login FIRST before waiting for Supabase session.
+  // On public pages, the user is NOT authenticated, so waiting for session will timeout.
   if (!hasLogoutBtn && !hasLoginForm) {
-    console.log(`${label}: No auth indicators found, waiting for Supabase session to restore...`);
-    await page.waitForFunction(async () => {
-      if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session } } = await (window as any).__supabase.auth.getSession();
-        return !!session;
-      }
-      return false;
-    }, { timeout: 60000 }).catch(async () => {
-      console.error(`${label}: Timeout waiting for Supabase session. Page title: ${await page.title()}`);
-    });
-    // Re-check after session restore
-    hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
-    hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
-    console.log(`${label}: After session wait - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
-  }
-
-  // If still no auth indicators (public page, not authenticated), navigate to login page
-  if (!hasLogoutBtn && !hasLoginForm) {
-    console.log(`${label}: Still no auth indicators on ${checkUrl}, navigating to /login...`);
+    console.log(`${label}: No auth indicators on ${checkUrl} (public page or unauthenticated), navigating to /login...`);
     await page.goto("/login", { waitUntil: "domcontentloaded" });
     hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
     console.log(`${label}: On /login page - login-form: ${hasLoginForm}`);
