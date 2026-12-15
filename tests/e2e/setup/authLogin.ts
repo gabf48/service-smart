@@ -95,8 +95,17 @@ export async function loginAndStoreState({
     // Client-side router.push() does NOT trigger middleware
     console.log(`${label}: Login succeeded, navigating to ${checkUrl} to trigger middleware...`);
     await page.goto(checkUrl, { waitUntil: "load" });
-    // Wait for middleware to run and Supabase client to restore session
-    await page.waitForTimeout(10000);
+
+    // Wait for Supabase client to restore session from cookies set by middleware
+    // Poll window.__supabase for session availability
+    await page.waitForFunction(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return !!session;
+      }
+      return false;
+    }, { timeout: 60000 });
+    console.log(`${label}: Supabase session restored`);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
