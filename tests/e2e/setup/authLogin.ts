@@ -220,7 +220,7 @@ export async function loginAndStoreState({
       return !!logoutBtn;
     }, { timeout: 15000 }).then(() => {
       console.log(`${label}: AuthContext hydrated (logout-button visible)`);
-    }).catch((e) => {
+    }).catch(async (e) => {
       console.error(`${label}: AuthContext hydration timed out:`, e.message);
       // Debug: check if we're actually authenticated
       const pageContent = await page.content();
