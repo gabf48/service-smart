@@ -170,7 +170,7 @@ export async function loginAndStoreState({
   });
 
   // Log to both console and test info for visibility in CI
-  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (${supabaseSessionResult.error})` : ""}`;
+  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (error: ${supabaseSessionResult.error})` : ""} hasSupabase: ${supabaseSessionResult?.hasSupabase}`;
   console.log(captureMsg);
   // Also use process.stdout to ensure visibility
   process.stdout.write(captureMsg + "\n");
