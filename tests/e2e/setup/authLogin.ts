@@ -108,6 +108,9 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
     // Log debug info every 10 seconds
     if (Date.now() - lastLogTime > 10000) {
       console.log(`${label}: [Node] Session poll debug:`, JSON.stringify(sessionData));
+      // Also check browser cookies
+      const cookies = await page.context().cookies();
+      console.log(`${label}: [Node] Browser cookies:`, cookies.map(c => `${c.name}=${c.value.slice(0, 20)}...`).join(", "));
       lastLogTime = Date.now();
     }
 
@@ -130,6 +133,10 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
   });
   console.error(`${label}: [Node] Final session debug:`, JSON.stringify(finalDebug));
   process.stdout.write(`${label}: [Node] Final session debug: ${JSON.stringify(finalDebug)}\n`);
+
+  // Final cookie check
+  const cookies = await page.context().cookies();
+  console.error(`${label}: [Node] Final browser cookies:`, cookies.map(c => `${c.name}=${c.value.slice(0, 20)}...`).join(", "));
 
   throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
 }
@@ -254,6 +261,10 @@ export async function loginAndStoreState({
     // Reload once to trigger client-side session restoration from middleware-set cookies
     console.log(`${label}: Reloading to restore Supabase session from cookies...`);
     await page.reload({ waitUntil: "load" });
+
+    // Debug: check what cookies are available
+    const cookies = await page.context().cookies();
+    console.log(`${label}: Cookies after reload:`, cookies.map(c => `${c.name}=${c.value.slice(0, 20)}...`).join(", "));
 
     // Wait for Supabase client to restore session from cookies
     console.log(`${label}: Waiting for Supabase session (already authenticated)...`);
