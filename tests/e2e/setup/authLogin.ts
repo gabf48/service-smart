@@ -163,6 +163,20 @@ export async function loginAndStoreState({
   // Navigate to home first so we can access localStorage
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
+  // Capture browser console logs for debugging
+  page.on("console", msg => {
+    if (msg.type() === "error") {
+      console.error(`${label}: [Browser Console Error]`, msg.text());
+    } else if (msg.type() === "warning") {
+      console.warn(`${label}: [Browser Console Warning]`, msg.text());
+    } else {
+      console.log(`${label}: [Browser Console]`, msg.text());
+    }
+  });
+  page.on("pageerror", error => {
+    console.error(`${label}: [Browser Page Error]`, error.message);
+  });
+
   // Clear all browser state to ensure clean slate (critical for CI where tests run in same worker)
   console.log(`${label}: Clearing browser state...`);
   await page.context().clearCookies();
