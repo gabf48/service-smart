@@ -199,28 +199,36 @@ export async function loginAndStoreState({
 
   let capturedSession: any = null;
 
-  // Wait for Supabase session to be available via window.__supabase
-  // This is more reliable than UI indicators which may render before session is restored
-  console.log(`${label}: Waiting for Supabase session to be available...`);
+  // Wait for either logout button (authenticated) or login form (unauthenticated) to appear
+  // Also handle the "Se verifică accesul..." loading state on dashboard pages
+  console.log(`${label}: Waiting for auth state indicator (logout-button, login-form, or loading to complete)...`);
   await page.waitForFunction(async () => {
-    if (typeof window !== "undefined" && (window as any).__supabase) {
-      const { data: { session } } = await (window as any).__supabase.auth.getSession();
-      return !!session;
-    }
-    return false;
-  }, { timeout: 60000 }).catch(async () => {
+    const logoutBtn = document.querySelector("[data-testid='logout-button']");
+    const loginForm = document.querySelector("[data-testid='login-form']") || document.querySelector("form[data-testid='login-form']");
+    const loadingText = document.body.innerText.includes("Se verifică accesul");
+    // Return true if we have a clear auth indicator OR loading has finished (no loading text)
+    return !!logoutBtn || !!loginForm || !loadingText;
+  }, { timeout: 30000 }).catch(async () => {
     // Timeout - log page content for debugging
-    console.error(`${label}: Timeout waiting for Supabase session. Page title: ${await page.title()}`);
-    const pageContent = await page.content();
-    console.error(`${label}: Page content preview: ${pageContent.slice(0, 5000)}`);
+    console.error(`${label}: Timeout waiting for auth indicator. Page title: ${await page.title()}`);
   });
 
-  // After waiting for Supabase session, check if we're authenticated (logout-button visible)
-  // or if we need to log in (login-form visible or on login page)
+  // Check which indicator appeared
   let hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
   let hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+  const hasLoadingText = await page.locator("body:has-text('Se verifică accesul')").count() > 0;
 
-  console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+  console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}, loading: ${hasLoadingText}`);
+
+  // If still loading, wait for it to complete
+  if (hasLoadingText && !hasLogoutBtn && !hasLoginForm) {
+    console.log(`${label}: Page is loading, waiting for loading to complete...`);
+    await page.waitForFunction(() => !document.body.innerText.includes("Se verifică accesul"), { timeout: 30000 });
+    // Re-check after loading completes
+    hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
+    hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+    console.log(`${label}: After loading - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+  }
 
   // If login form is present, we need to log in
   if (hasLoginForm || page.url().includes("/login")) {
@@ -294,7 +302,7 @@ export async function loginAndStoreState({
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
 
-    // We already waited for Supabase session at the start, now capture it
+    // Wait for and capture Supabase session (cookies should already be set from previous auth)
     console.log(`${label}: Capturing Supabase session (already authenticated)...`);
     capturedSession = await waitForAndCaptureSession(page, label);
     console.log(`${label}: Supabase session captured (already authenticated)`);
@@ -315,7 +323,6 @@ export async function loginAndStoreState({
     });
   } else {
     // Neither logout button nor login form found - unclear state
-    // This shouldn't happen since we waited for Supabase session
     console.error(`${label}: UNKNOWN auth state - neither logout-button nor login-form found`);
     const pageContent = await page.content();
     console.error(`${label}: Page title: ${await page.title()}`);
