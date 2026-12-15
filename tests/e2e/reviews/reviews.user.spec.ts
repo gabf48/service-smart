@@ -21,12 +21,9 @@ test.describe.serial("Logged user reviews", () => {
     await page.goto("/reviews");
     await waitForVisible(page.getByTestId("reviews-page"));
 
-    // Reload to ensure Supabase session cookies are sent and session is restored
-    await page.reload({ waitUntil: "networkidle" });
-    await waitForVisible(page.getByTestId("reviews-page"));
-
     // Wait for user session to be fully loaded - logout button appears when user is authenticated
-    await waitForVisible(page.getByTestId("logout-button"), 20000);
+    // Increased timeout to allow Supabase client to restore session from cookies
+    await waitForVisible(page.getByTestId("logout-button"), 30000);
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
