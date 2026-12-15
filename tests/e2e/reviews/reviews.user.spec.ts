@@ -21,6 +21,9 @@ test.describe.serial("Logged user reviews", () => {
     await page.goto("/reviews");
     await waitForVisible(page.getByTestId("reviews-page"));
 
+    // Wait for user session to be fully loaded - logout button appears when user is authenticated
+    await waitForVisible(page.getByTestId("logout-button"));
+
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     const nameInput = page.getByTestId("review-input-name");
