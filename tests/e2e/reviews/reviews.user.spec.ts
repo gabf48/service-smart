@@ -26,9 +26,11 @@ test.describe.serial("Logged user reviews", () => {
     const nameInput = page.getByTestId("review-input-name");
 
     await waitForVisible(nameInput);
-    // Wait for user data to load (name input gets value from computedLockedName)
+    // Wait for user data to load - input gets value from computedLockedName
+    // and becomes disabled when isLogged is true
     await expect(nameInput).not.toHaveValue("", { timeout: 10000 });
-    await expect(nameInput).toBeDisabled();
+    // Explicitly wait for disabled state to ensure user auth is fully propagated
+    await expect(nameInput).toBeDisabled({ timeout: 10000 });
   });
 
   test("@regression @user logged user sees submit disabled before valid comment", async ({ page }) => {
