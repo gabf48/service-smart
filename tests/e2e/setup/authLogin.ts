@@ -106,6 +106,11 @@ export async function loginAndStoreState({
       return false;
     }, { timeout: 60000 });
     console.log(`${label}: Supabase session restored`);
+
+    // Reload once more to force React to re-render with the restored session
+    // The useAuth hook may not have updated its state yet even though session is available
+    await page.reload({ waitUntil: "load" });
+    await page.waitForTimeout(5000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
