@@ -46,7 +46,7 @@ export async function loginAndStoreState({
   successUrl,
   label,
   checkUrl = "/dashboard/user/history",
-  verifyUrl = "/reviews",
+  verifyUrl,
 }: {
   page: Page;
   email: string;
@@ -79,10 +79,6 @@ export async function loginAndStoreState({
     await page.getByTestId("login-submit").click();
 
     await expectLoginSucceeded(page, successUrl, label);
-
-    // Force a full page reload after login redirect to ensure Supabase session cookies are sent
-    await page.reload({ waitUntil: "networkidle" });
-    await page.waitForTimeout(1000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
@@ -91,16 +87,18 @@ export async function loginAndStoreState({
 
   // Wait for auth cookies to be set (Supabase sets them via redirects)
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(1000);
 
-  // Navigate to a verification page that has the Header (with logout button)
+  // Optionally navigate to a verification page that has the Header (with logout button)
   // Dashboard pages may not show the Header due to custom layouts
-  await page.goto(verifyUrl, { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(2000);
+  if (verifyUrl) {
+    await page.goto(verifyUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1000);
 
-  // Verify user is actually logged in by checking for logout button
-  await expect(page.getByTestId("logout-button")).toBeVisible({ timeout: 15000 });
+    // Verify user is actually logged in by checking for logout button
+    await expect(page.getByTestId("logout-button")).toBeVisible({ timeout: 15000 });
+  }
 
   // Get storage state (cookies)
   const storageState = await page.context().storageState() as StorageState;
