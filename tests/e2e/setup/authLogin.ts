@@ -214,8 +214,8 @@ export async function loginAndStoreState({
   });
 
   // Check which indicator appeared
-  const hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
-  const hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+  let hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
+  let hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
   const hasLoadingText = await page.locator("body:has-text('Se verifică accesul')").count() > 0;
 
   console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}, loading: ${hasLoadingText}`);
