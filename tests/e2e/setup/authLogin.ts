@@ -154,6 +154,7 @@ export async function loginAndStoreState({
 
   // Also capture the Supabase session from the browser for reliable restoration
   // This works around HttpOnly cookies not being captured by Playwright's storageState
+  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
   const supabaseSessionResult = await page.evaluate(async () => {
     try {
       // Try to get the session from the Supabase client if available on window
@@ -181,10 +182,9 @@ export async function loginAndStoreState({
 
   const supabaseSession = supabaseSessionResult.session;
 
-  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
-  // Also capture the Supabase session from the browser for reliable restoration
-  // This works around HttpOnly cookies not being captured by Playwright's storageState
-  const supabaseSessionResult = await page.evaluate(async () => {
+  // Also capture localStorage for cookie consent
+  console.log(`${label}: Capturing localStorage...`);
+  const localStorageData = await page.evaluate(() => {
     const data: Record<string, string> = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
