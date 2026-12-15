@@ -53,6 +53,13 @@ jobs:
             cp "$APP_DIR/.env" .env 2>/dev/null || echo "No .env found, using defaults"
             cp "$APP_DIR/.env.local" .env.local 2>/dev/null || echo "No .env.local found, using defaults"
 
+            echo "==> Ensure required env vars are set"
+            echo "NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" >> .env
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" >> .env
+            echo "SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY_STAGING }}" >> .env
+            echo "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}" >> .env
+            echo "CONTACT_ADMIN_EMAIL=contact@service-smart.ro" >> .env
+
             echo "==> Set app version"
             export NEXT_PUBLIC_APP_VERSION=$(git rev-parse --short HEAD)
 
