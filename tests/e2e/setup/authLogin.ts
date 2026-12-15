@@ -24,6 +24,16 @@ type StorageState = {
   }>;
 };
 
+// Extended auth state with Supabase session for restoration in tests
+type AuthState = StorageState & {
+  supabaseSession?: {
+    access_token: string;
+    refresh_token: string;
+    expires_at: number;
+    user: any;
+  };
+};
+
 const CONSENT_KEY = "cookie-consent";
 const CONSENT_VERSION = "1.0";
 
@@ -110,6 +120,22 @@ export async function loginAndStoreState({
   await page.waitForTimeout(1000);
   const storageState = await page.context().storageState() as StorageState;
 
+  // Also capture the Supabase session from the browser for reliable restoration
+  // This works around HttpOnly cookies not being captured by Playwright's storageState
+  const supabaseSession = await page.evaluate(async () => {
+    try {
+      // Try to get the session from the Supabase client if available on window
+      // This requires the app to expose supabase on window in test mode
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return session;
+      }
+    } catch {
+      // Ignore errors, session capture is best-effort
+    }
+    return null;
+  });
+
   // Also capture localStorage for cookie consent
   const localStorageData = await page.evaluate(() => {
     const data: Record<string, string> = {};
@@ -122,8 +148,8 @@ export async function loginAndStoreState({
     return data;
   });
 
-  // Save combined state with localStorage
-  const combinedState = {
+  // Save combined state with localStorage and Supabase session
+  const combinedState: AuthState = {
     ...storageState,
     origins: storageState.origins.map(origin => ({
       ...origin,
@@ -131,7 +157,8 @@ export async function loginAndStoreState({
         ...(origin.localStorage || []),
         ...Object.entries(localStorageData).map(([name, value]) => ({ name, value }))
       ]
-    }))
+    })),
+    supabaseSession: supabaseSession || undefined,
   };
 
   fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));

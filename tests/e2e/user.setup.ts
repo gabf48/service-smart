@@ -15,6 +15,6 @@ setup("authenticate as user", async ({ page }) => {
     label: "User",
     checkUrl: "/dashboard/user/history",
     loginRedirectUrl: "/reviews",
-    verifySelector: "[data-testid='reviews-page']",
+    verifySelector: "[data-testid='logout-button']",
   });
 });
