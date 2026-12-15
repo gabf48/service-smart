@@ -1,0 +1,57 @@
+name: Run Migrations Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPLY to confirm running migrations on STAGING"
+        required: true
+        type: string
+      dry_run:
+        description: "Run dry-run only (show what would be applied without executing)"
+        required: true
+        default: "true"
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply Supabase Migrations to Staging
+    if: ${{ github.event.inputs.confirm == 'APPLY' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: staging
+
+    steps:
+      - name: Checkout branch the workflow was dispatched from (source of migrations)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      # Migrations are applied via the Supabase Management API
+      # using SUPABASE_ACCESS_TOKEN.
+      - name: Show pending migrations (dry-run)
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF_STAGING }}
+        run: python3 scripts/apply-migrations-api.py --dry-run
+
+      - name: Apply migrations to staging
+        if: ${{ github.event.inputs.dry_run == 'false' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF_STAGING }}
+        run: |
+          echo "=== APPLYING MIGRATIONS TO STAGING ==="
+          python3 scripts/apply-migrations-api.py --apply
+          echo "=== Migrations applied successfully ==="
+
+      - name: Verify migration status
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF_STAGING }}
+        run: python3 scripts/apply-migrations-api.py --list
