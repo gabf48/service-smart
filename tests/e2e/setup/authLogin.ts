@@ -129,6 +129,21 @@ export async function loginAndStoreState({
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
+
+    // Even if already authenticated, wait for Supabase session and AuthContext hydration
+    // The session might be in cookies/localStorage but AuthContext needs to hydrate
+    console.log(`${label}: Waiting for Supabase session (already authenticated)...`);
+    await page.waitForFunction(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return !!session;
+      }
+      return false;
+    }, { timeout: 60000 });
+    console.log(`${label}: Supabase session restored (already authenticated)`);
+
+    // Wait for AuthContext to complete hydration
+    await page.waitForTimeout(5000);
   }
 
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
