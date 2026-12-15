@@ -58,7 +58,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
       },
-      dependencies: ["setup-admin", "setup-user"],
+      // Dependencies removed: auth setup runs as separate workflow step
       testIgnore: [/.*auth\.setup\.ts/, /.*user\.setup\.ts/],
     },
   ],
