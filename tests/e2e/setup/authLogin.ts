@@ -92,9 +92,8 @@ export async function loginAndStoreState({
 
     // After login redirect, reload the page to trigger middleware
     // This ensures Supabase cookies are properly set via server-side session refresh
+    // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
     await page.reload({ waitUntil: "load" });
-    await page.waitForLoadState("networkidle");
-    // Wait longer for Supabase client to restore session from cookies
     await page.waitForTimeout(8000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
@@ -103,7 +102,7 @@ export async function loginAndStoreState({
   }
 
   // Wait for auth cookies to be set on the login redirect page
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.waitForTimeout(3000);
 
   // Reload once more to ensure middleware has run and session is fully established
@@ -122,15 +121,16 @@ export async function loginAndStoreState({
       // don't include the Header component
       console.log(`${label}: verifySelector "${verifySelector}" not found on ${page.url()}, navigating to /reviews for verification`);
       await page.goto("/reviews", { waitUntil: "domcontentloaded" });
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(3000);
+      // Wait for the logout-button to appear (useAuth hook needs time to restore session from cookies)
+      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 60000 });
+    } else {
+      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
     }
-    await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
   }
 
   // Capture storage state AFTER verification, so cookies are captured on the verified page
   // This ensures the cookies work on the page where tests will run
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.waitForTimeout(1000);
   const storageState = await page.context().storageState() as StorageState;
 
