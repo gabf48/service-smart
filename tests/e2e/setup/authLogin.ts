@@ -185,8 +185,26 @@ export async function loginAndStoreState({
 
   let capturedSession: any = null;
 
-  // If redirected to login, we need to log in
-  if (page.url().includes("/login")) {
+  // Wait for either logout button (authenticated) or login form (unauthenticated) to appear
+  // This is more reliable than checking URL, as the page might not redirect
+  console.log(`${label}: Waiting for auth state indicator (logout-button or login-form)...`);
+  await page.waitForFunction(async () => {
+    const logoutBtn = document.querySelector("[data-testid='logout-button']");
+    const loginForm = document.querySelector("[data-testid='login-form']") || document.querySelector("form[data-testid='login-form']");
+    return !!logoutBtn || !!loginForm;
+  }, { timeout: 30000 }).catch(() => {
+    // Timeout - log page content for debugging
+    console.error(`${label}: Timeout waiting for auth indicator. Page title: ${await page.title()}`);
+  });
+
+  // Check which indicator appeared
+  const hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
+  const hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+
+  console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+
+  // If login form is present, we need to log in
+  if (hasLoginForm || page.url().includes("/login")) {
     console.log(`${label}: Not authenticated, performing login...`);
     console.log(`${label}: Current URL: ${page.url()}`);
 
@@ -251,8 +269,8 @@ export async function loginAndStoreState({
     }).catch((e) => {
       console.error(`${label}: AuthContext hydration timed out:`, e.message);
     });
-  } else {
-    console.log(`${label}: Already authenticated, skipping login`);
+  } else if (hasLogoutBtn) {
+    console.log(`${label}: Already authenticated (logout-button visible), skipping login`);
     console.log(`${label}: Current URL: ${page.url()}`);
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
@@ -286,6 +304,14 @@ export async function loginAndStoreState({
       console.error(`${label}: Page URL: ${page.url()}`);
       console.error(`${label}: Page content preview: ${pageContent.slice(0, 3000)}`);
     });
+  } else {
+    // Neither logout button nor login form found - unclear state
+    console.error(`${label}: UNKNOWN auth state - neither logout-button nor login-form found`);
+    const pageContent = await page.content();
+    console.error(`${label}: Page title: ${await page.title()}`);
+    console.error(`${label}: Page URL: ${page.url()}`);
+    console.error(`${label}: Page content preview: ${pageContent.slice(0, 5000)}`);
+    throw new Error(`${label}: Could not determine auth state`);
   }
 
   // Now capture storage state (cookies, localStorage) after all navigation is done
