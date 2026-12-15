@@ -1,4 +1,14 @@
 -- Create contacts table for contact form submissions
+
+-- Helper function for updated_at trigger (create if not exists)
+create or replace function public.update_updated_at_column()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
 create table if not exists public.contacts (
   id uuid primary key default gen_random_uuid(),
   name text not null,
