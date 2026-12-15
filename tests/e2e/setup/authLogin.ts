@@ -85,7 +85,10 @@ export async function loginAndStoreState({
 
   // Wait for auth cookies to be set (Supabase sets them via redirects)
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(2000);
+
+  // Verify user is actually logged in by checking for logout button
+  await expect(page.getByTestId("logout-button")).toBeVisible({ timeout: 15000 });
 
   // Get storage state (cookies)
   const storageState = await page.context().storageState() as StorageState;
