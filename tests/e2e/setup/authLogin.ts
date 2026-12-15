@@ -252,6 +252,14 @@ export async function loginAndStoreState({
     console.log(`${label}: After session wait - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
   }
 
+  // If still no auth indicators (public page, not authenticated), navigate to login page
+  if (!hasLogoutBtn && !hasLoginForm) {
+    console.log(`${label}: Still no auth indicators on ${checkUrl}, navigating to /login...`);
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+    console.log(`${label}: On /login page - login-form: ${hasLoginForm}`);
+  }
+
   // If login form is present, we need to log in
   if (hasLoginForm || page.url().includes("/login")) {
     console.log(`${label}: Not authenticated, performing login...`);
