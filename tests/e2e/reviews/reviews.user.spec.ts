@@ -9,6 +9,7 @@ import path from "path";
 test.describe.serial("Logged user reviews", () => {
   test("@regression @user logged user can open review modal", async ({ page }) => {
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
@@ -18,6 +19,7 @@ test.describe.serial("Logged user reviews", () => {
 
   test("@smoke @user logged user sees locked name", async ({ page }) => {
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
@@ -30,6 +32,7 @@ test.describe.serial("Logged user reviews", () => {
 
   test("@regression @user logged user sees submit disabled before valid comment", async ({ page }) => {
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
@@ -41,6 +44,7 @@ test.describe.serial("Logged user reviews", () => {
 
   test("@regression @user logged user can select rating", async ({ page }) => {
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
     await waitForVisible(page.getByTestId("review-star-4"));
@@ -56,6 +60,8 @@ test.describe.serial("Logged user reviews", () => {
     const comment = uniqueText("PW logged user review");
 
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
+
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     await waitForVisible(page.getByTestId("review-modal"));
@@ -78,6 +84,8 @@ test.describe.serial("Logged user reviews", () => {
     const imagePath = path.resolve("tests/fixtures/test-image.jpg");
 
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
+
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     await page.getByTestId("review-input-files").setInputFiles(imagePath);
@@ -95,6 +103,8 @@ test.describe.serial("Logged user reviews", () => {
     const comment = uniqueText("PW notice close review");
 
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
+
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     await waitForVisible(page.getByTestId("review-modal"));
@@ -116,6 +126,7 @@ test.describe.serial("Logged user reviews", () => {
 
   test("@regression @user logged user can close review modal", async ({ page }) => {
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
 
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
     await waitForVisible(page.getByTestId("review-modal"));
@@ -130,6 +141,8 @@ test.describe.serial("Logged user reviews", () => {
     const file2 = path.resolve("tests/fixtures/test-image-2.jpg");
 
     await page.goto("/reviews");
+    await waitForVisible(page.getByTestId("reviews-page"));
+
     await clickWithRetry(page.getByTestId("reviews-open-modal"));
 
     await page.getByTestId("review-input-files").setInputFiles([file1, file2]);

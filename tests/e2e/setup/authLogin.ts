@@ -90,10 +90,6 @@ export async function loginAndStoreState({
   // Get storage state (cookies)
   const storageState = await page.context().storageState() as StorageState;
 
-  // Debug: log cookies count
-  console.log(`${label}: Captured ${storageState.cookies.length} cookies`);
-  storageState.cookies.forEach(c => console.log(`  - ${c.name} (domain: ${c.domain}, httpOnly: ${c.httpOnly})`));
-
   // Also capture localStorage for cookie consent
   const localStorageData = await page.evaluate(() => {
     const data: Record<string, string> = {};
