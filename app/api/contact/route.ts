@@ -99,6 +99,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Store in Supabase (contacts table)
+    console.log("Contact API: env check:", {
+      url: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+      anonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      serviceKey: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+      resendKey: !!process.env.RESEND_API_KEY,
+    });
+
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -112,22 +119,23 @@ export async function POST(request: NextRequest) {
       }
     );
 
-    const { error } = await supabase.from("contacts").insert({
+    const { error, data } = await supabase.from("contacts").insert({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone?.trim() || null,
       subject: subject.trim(),
       message: message.trim(),
       status: "new",
-    });
+    }).select();
 
     if (error) {
       console.error("Supabase insert error:", error);
       return NextResponse.json(
-        { message: "Eroare la salvare. Încearcă din nou." },
+        { message: "Eroare la salvare: " + error.message },
         { status: 500 }
       );
     }
+    console.log("Contact inserted:", data);
 
     // Send notification email to admin
     try {
