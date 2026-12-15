@@ -44,26 +44,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const hydrate = async (sessionUser: any) => {
+    console.log("[AuthContext] hydrate called, sessionUser:", sessionUser?.id ?? null);
     try {
       if (sessionUser) {
+        console.log("[AuthContext] fetching user role and admin menu access...");
         const [r, access] = await Promise.all([
           getUserRole(sessionUser.id),
           getAdminMenuAccess(sessionUser.id),
         ]);
+        console.log("[AuthContext] got role:", r, "access:", access);
         setUser(sessionUser);
         setRole(r);
         setAdminMenuAccess(access);
       } else {
+        console.log("[AuthContext] no sessionUser, clearing auth");
         setUser(null);
         setRole(null);
         setAdminMenuAccess({});
       }
     } catch (error) {
-      console.error("AuthContext: hydrate failed", error);
+      console.error("[AuthContext] hydrate failed:", error);
       setUser(null);
       setRole(null);
       setAdminMenuAccess({});
     } finally {
+      console.log("[AuthContext] hydrate done, loading=false");
       setLoading(false);
     }
   };
@@ -78,7 +83,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let mounted = true;
 
     const init = async () => {
+      console.log("[AuthContext] init started");
       const sessionUser = await getSessionUser();
+      console.log("[AuthContext] init got sessionUser:", sessionUser?.id ?? null);
       if (!mounted) return;
       await hydrate(sessionUser);
     };
@@ -86,6 +93,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     init();
 
     const unsubscribe = onAuthChange(async (sessionUser) => {
+      console.log("[AuthContext] onAuthChange:", sessionUser?.id ?? null);
       if (!mounted) return;
       await hydrate(sessionUser);
     });
