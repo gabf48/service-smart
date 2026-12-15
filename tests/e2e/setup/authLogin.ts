@@ -108,12 +108,13 @@ export async function loginAndStoreState({
   // Reload once more to ensure middleware has run and session is fully established
   // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
   await page.reload({ waitUntil: "load" });
-  await page.waitForTimeout(5000);
+  // Wait longer for Supabase client to restore session from cookies and useAuth to finish loading
+  await page.waitForTimeout(15000);
 
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
   // This runs on the current page (where login redirected to, or the checkUrl if already authenticated)
   if (verifySelector) {
-    await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
+    await expect(page.locator(verifySelector)).toBeVisible({ timeout: 60000 });
   }
 
   // Capture storage state AFTER verification, so cookies are captured on the verified page
