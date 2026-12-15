@@ -61,3 +61,12 @@ create trigger update_contacts_updated_at
 -- Index for admin queries
 create index if not exists contacts_created_at_idx on public.contacts (created_at desc);
 create index if not exists contacts_status_idx on public.contacts (status);
+
+-- Grant permissions for contact form (anon users need insert)
+grant insert on public.contacts to anon;
+grant insert on public.contacts to authenticated;
+grant insert on public.contacts to service_role;
+grant select on public.contacts to authenticated;
+grant select on public.contacts to service_role;
+grant update on public.contacts to authenticated;
+grant update on public.contacts to service_role;
