@@ -3,7 +3,7 @@ import { getUserCredentials } from "./setup/authEnv";
 import { loginAndStoreState } from "./setup/authLogin";
 import { userAuthFile } from "./setup/authPaths";
 
-// Increase timeout for auth setup (may need 60s+ for session restoration on /reviews)
+// Increase timeout for auth setup
 setup.setTimeout(120_000);
 
 setup("authenticate as user", async ({ page }) => {
@@ -18,8 +18,7 @@ setup("authenticate as user", async ({ page }) => {
     label: "User",
     checkUrl: "/dashboard/user/history",
     // Verify on the page where login redirects (dashboard/user/history)
-    // instead of navigating to /reviews, to ensure session is captured
-    // where middleware has run and cookies are set
-    verifySelector: "[data-testid='logout-button']",
+    // using a selector that exists on this page (which has its own layout without Header)
+    verifySelector: "[data-testid='user-history-page']",
   });
 });
