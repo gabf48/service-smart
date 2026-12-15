@@ -114,6 +114,17 @@ export async function loginAndStoreState({
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
   // This runs on the current page (where login redirected to, or the checkUrl if already authenticated)
   if (verifySelector) {
+    // Check if the verifySelector exists on the current page
+    const selectorExists = await page.locator(verifySelector).count();
+    if (selectorExists === 0) {
+      // Selector not found on current page - navigate to a page with Header (e.g., /reviews)
+      // to verify the logout-button, since checkUrl pages (/service, /dashboard/user/history)
+      // don't include the Header component
+      console.log(`${label}: verifySelector "${verifySelector}" not found on ${page.url()}, navigating to /reviews for verification`);
+      await page.goto("/reviews", { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(3000);
+    }
     await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
   }
 
