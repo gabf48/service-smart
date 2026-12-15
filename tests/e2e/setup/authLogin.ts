@@ -48,6 +48,36 @@ function getFullConsent() {
   };
 }
 
+/**
+ * Capture Supabase session from window.__supabase in the browser context.
+ * Returns the session object or throws if not available.
+ */
+async function captureSupabaseSession(page: Page, label: string) {
+  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
+  const supabaseSessionResult = await page.evaluate(async () => {
+    try {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+        return { session, error: error?.message || null, hasSupabase: true };
+      } else {
+        return { session: null, error: "window.__supabase not available", hasSupabase: false };
+      }
+    } catch (e) {
+      return { session: null, error: String(e), hasSupabase: false };
+    }
+  });
+
+  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (error: ${supabaseSessionResult.error})` : ""} hasSupabase: ${supabaseSessionResult?.hasSupabase}`;
+  console.log(captureMsg);
+  process.stdout.write(captureMsg + "\n");
+
+  if (!supabaseSessionResult?.session) {
+    throw new Error(`Failed to capture Supabase session: ${supabaseSessionResult?.error || "unknown error"}`);
+  }
+
+  return supabaseSessionResult.session;
+}
+
 export async function loginAndStoreState({
   page,
   email,
@@ -77,6 +107,8 @@ export async function loginAndStoreState({
   // This handles the case where storageState from previous run persists
   await page.goto(checkUrl, { waitUntil: "domcontentloaded" });
 
+  let capturedSession: any = null;
+
   // If redirected to login, we need to log in
   if (page.url().includes("/login")) {
     console.log(`${label}: Not authenticated, performing login...`);
@@ -104,6 +136,9 @@ export async function loginAndStoreState({
       return false;
     }, { timeout: 60000 });
     console.log(`${label}: Supabase session restored (pre-reload)`);
+
+    // CAPTURE SESSION IMMEDIATELY while we know it exists
+    capturedSession = await captureSupabaseSession(page, label);
 
     // Reload once more to force React to re-render with the restored session
     // The useAuth hook may not have updated its state yet even though session is available
@@ -140,47 +175,19 @@ export async function loginAndStoreState({
     }, { timeout: 60000 });
     console.log(`${label}: Supabase session restored (already authenticated)`);
 
+    // CAPTURE SESSION IMMEDIATELY while we know it exists
+    capturedSession = await captureSupabaseSession(page, label);
+
     // Wait for AuthContext to complete hydration
     await page.waitForTimeout(5000);
   }
 
-  // Capture storage state AFTER session is confirmed and AuthContext has hydrated
-  // This ensures cookies are captured on a page where the session is established
-  console.log(`${label}: Starting capture phase...`);
+  // Now capture storage state (cookies, localStorage) after all navigation is done
+  console.log(`${label}: Starting capture phase for storageState...`);
   await page.waitForLoadState("load");
   await page.waitForTimeout(1000);
   console.log(`${label}: Got storageState from context`);
   const storageState = await page.context().storageState() as StorageState;
-
-  // Also capture the Supabase session from the browser for reliable restoration
-  // This works around HttpOnly cookies not being captured by Playwright's storageState
-  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
-  const supabaseSessionResult = await page.evaluate(async () => {
-    try {
-      // Try to get the session from the Supabase client if available on window
-      if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
-        return { session, error: error?.message || null, hasSupabase: true };
-      } else {
-        return { session: null, error: "window.__supabase not available", hasSupabase: false };
-      }
-    } catch (e) {
-      return { session: null, error: String(e), hasSupabase: false };
-    }
-  });
-
-  // Log to both console and test info for visibility in CI
-  const captureMsg = `${label}: Captured supabaseSession: ${supabaseSessionResult?.session ? "YES" : "NO"}${supabaseSessionResult?.error ? ` (error: ${supabaseSessionResult.error})` : ""} hasSupabase: ${supabaseSessionResult?.hasSupabase}`;
-  console.log(captureMsg);
-  // Also use process.stdout to ensure visibility
-  process.stdout.write(captureMsg + "\n");
-
-  // Fail visibly if session capture failed
-  if (!supabaseSessionResult?.session) {
-    throw new Error(`Failed to capture Supabase session: ${supabaseSessionResult?.error || "unknown error"}`);
-  }
-
-  const supabaseSession = supabaseSessionResult.session;
 
   // Also capture localStorage for cookie consent
   console.log(`${label}: Capturing localStorage...`);
@@ -205,10 +212,11 @@ export async function loginAndStoreState({
         ...Object.entries(localStorageData).map(([name, value]) => ({ name, value }))
       ]
     })),
-    supabaseSession: supabaseSession || undefined,
+    supabaseSession: capturedSession || undefined,
   };
 
   fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
+  console.log(`${label}: Auth state saved to ${authFile}`);
 }
 
 /**
