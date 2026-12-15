@@ -46,6 +46,7 @@ export async function loginAndStoreState({
   successUrl,
   label,
   checkUrl = "/dashboard/user/history",
+  verifyUrl = "/reviews",
 }: {
   page: Page;
   email: string;
@@ -54,6 +55,7 @@ export async function loginAndStoreState({
   successUrl: RegExp;
   label: string;
   checkUrl?: string;
+  verifyUrl?: string;
 }) {
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
 
@@ -86,6 +88,12 @@ export async function loginAndStoreState({
   // Wait for auth cookies to be set (Supabase sets them via redirects)
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(2000);
+
+  // Navigate to a verification page that has the Header (with logout button)
+  // Dashboard pages may not show the Header due to custom layouts
+  await page.goto(verifyUrl, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000);
 
   // Verify user is actually logged in by checking for logout button
   await expect(page.getByTestId("logout-button")).toBeVisible({ timeout: 15000 });
