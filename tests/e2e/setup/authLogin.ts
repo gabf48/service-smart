@@ -250,8 +250,12 @@ export async function loginAndStoreState({
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
 
-    // Even if already authenticated, wait for Supabase session and AuthContext hydration
-    // The session might be in cookies/localStorage but AuthContext needs to hydrate
+    // Even if already authenticated, we need to ensure Supabase client reads cookies
+    // Reload once to trigger client-side session restoration from middleware-set cookies
+    console.log(`${label}: Reloading to restore Supabase session from cookies...`);
+    await page.reload({ waitUntil: "load" });
+
+    // Wait for Supabase client to restore session from cookies
     console.log(`${label}: Waiting for Supabase session (already authenticated)...`);
     capturedSession = await waitForAndCaptureSession(page, label);
     console.log(`${label}: Supabase session captured (already authenticated)`);
