@@ -14,6 +14,7 @@ setup("authenticate as user", async ({ page }) => {
     successUrl: /dashboard|reviews|user/i,
     label: "User",
     checkUrl: "/dashboard/user/history",
-    verifySelector: "h1:has-text('Istoric activități')",
+    loginRedirectUrl: "/reviews",
+    verifySelector: "[data-testid='reviews-page']",
   });
 });

@@ -46,6 +46,7 @@ export async function loginAndStoreState({
   successUrl,
   label,
   checkUrl = "/dashboard/user/history",
+  loginRedirectUrl,
   verifySelector,
 }: {
   page: Page;
@@ -55,6 +56,7 @@ export async function loginAndStoreState({
   successUrl: RegExp;
   label: string;
   checkUrl?: string;
+  loginRedirectUrl?: string;
   verifySelector?: string;
 }) {
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
@@ -83,6 +85,14 @@ export async function loginAndStoreState({
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
+  }
+
+  // If a login redirect URL is specified, navigate there to ensure session is established
+  // on a page without complex layout dependencies (like MFA checks)
+  if (loginRedirectUrl) {
+    await page.goto(loginRedirectUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(2000);
   }
 
   // Wait for auth cookies to be set (Supabase sets them via redirects)
