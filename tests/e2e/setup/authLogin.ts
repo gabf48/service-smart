@@ -94,7 +94,8 @@ export async function loginAndStoreState({
     // This ensures Supabase cookies are properly set via server-side session refresh
     await page.reload({ waitUntil: "load" });
     await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(3000);
+    // Wait longer for Supabase client to restore session from cookies
+    await page.waitForTimeout(8000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
@@ -104,6 +105,11 @@ export async function loginAndStoreState({
   // Wait for auth cookies to be set on the login redirect page
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(3000);
+
+  // Reload once more to ensure middleware has run and session is fully established
+  await page.reload({ waitUntil: "load" });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(5000);
 
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
   // This runs on the current page (where login redirected to, or the checkUrl if already authenticated)
