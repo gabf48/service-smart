@@ -104,6 +104,9 @@ export async function loginAndStoreState({
 }) {
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
 
+  // Navigate to home first so we can access localStorage
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
   // Clear all browser state to ensure clean slate (critical for CI where tests run in same worker)
   console.log(`${label}: Clearing browser state...`);
   await page.context().clearCookies();
@@ -113,7 +116,6 @@ export async function loginAndStoreState({
   });
 
   // Set cookie consent in localStorage to avoid banner intercepting clicks
-  await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.evaluate((consent) => {
     localStorage.setItem("cookie-consent", JSON.stringify(consent));
   }, getFullConsent());
