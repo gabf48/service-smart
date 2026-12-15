@@ -27,6 +27,7 @@ export const test = base.extend({
       const result = await originalGoto(url, options);
       // Restore Supabase session if we have one
       if (supabaseSession) {
+        console.log("[admin.fixture] Restoring Supabase session after navigation to:", url);
         await page.evaluate(async (session) => {
           if (typeof window !== "undefined" && (window as any).__supabase) {
             const { error } = await (window as any).__supabase.auth.setSession({
@@ -39,31 +40,40 @@ export const test = base.extend({
           return { success: false, reason: "no __supabase" };
         }, supabaseSession);
 
-        // Wait for session to be established
-        console.log("[admin.fixture] Waiting for session restoration after navigation to:", url);
+        // Wait for session to be established in Supabase client
+        console.log("[admin.fixture] Waiting for session to be established...");
         await page.waitForFunction(async () => {
           if (typeof window !== "undefined" && (window as any).__supabase) {
             const { data: { session } } = await (window as any).__supabase.auth.getSession();
             return !!session;
           }
           return false;
-        }, { timeout: 10000 }).then(() => {
-          console.log("[admin.fixture] Session restored after navigation");
+        }, { timeout: 15000 }).then(() => {
+          console.log("[admin.fixture] Session established in Supabase client");
         }).catch((e) => {
-          console.error("[admin.fixture] Session restoration timed out:", e.message);
+          console.error("[admin.fixture] Session establishment timed out:", e.message);
+          throw e;
         });
 
-        // Wait for AuthContext to hydrate (user role, permissions, etc.)
-        // This ensures React components like Header have the correct auth state
+        // Wait for AuthContext to fully hydrate (loading=false, user!=null)
+        // The onAuthStateChange callback should trigger hydrate() after setSession
         console.log("[admin.fixture] Waiting for AuthContext hydration...");
-        await page.waitForTimeout(3000);
-        console.log("[admin.fixture] AuthContext hydration wait complete");
+        await page.waitForFunction(async () => {
+          // Check if AuthContext has finished loading and has a user
+          // The logout button in Header is a good indicator that AuthContext is hydrated
+          const logoutBtn = document.querySelector("[data-testid='logout-button']");
+          return !!logoutBtn;
+        }, { timeout: 15000 }).then(() => {
+          console.log("[admin.fixture] AuthContext hydrated (logout-button visible)");
+        }).catch((e) => {
+          console.error("[admin.fixture] AuthContext hydration timed out:", e.message);
+          // Don't throw - continue anyway, test will fail with clear error if needed
+        });
 
-        // Reload page so AuthContext re-initializes with the restored session
-        // The initial page load happened before setSession, so AuthContext may have loaded without session
-        console.log("[admin.fixture] Reloading page for AuthContext re-initialization...");
-        await page.reload({ waitUntil: "load" });
-        console.log("[admin.fixture] Page reloaded");
+        // NOTE: Removed page.reload() after setSession.
+        // The onAuthStateChange callback in AuthContext should trigger hydrate() automatically
+        // when setSession updates the auth state. Reload was causing a new Supabase client
+        // to be created which might not have cookies properly set yet.
       }
       return result;
     };

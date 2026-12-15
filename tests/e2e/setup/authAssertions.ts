@@ -1,9 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
 export async function expectLoginFormReady(page: Page) {
-  await expect(page.getByTestId("login-input-email")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId("login-input-password")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId("login-submit")).toBeEnabled({ timeout: 15000 });
+  // Wait for login page to fully load (sometimes slow on CI)
+  await page.waitForLoadState("load", { timeout: 30000 });
+  await expect(page.getByTestId("login-input-email")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("login-input-password")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("login-submit")).toBeEnabled({ timeout: 30000 });
 }
 
 export async function expectLoginSucceeded(

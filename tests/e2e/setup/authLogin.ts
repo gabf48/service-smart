@@ -164,8 +164,16 @@ export async function loginAndStoreState({
     }, { timeout: 60000 });
     console.log(`${label}: Supabase session restored (post-reload)`);
 
-    // Additional wait for AuthContext to complete DB queries (getUserRole, getAdminMenuAccess)
-    await page.waitForTimeout(5000);
+    // Wait for AuthContext to hydrate (logout-button visible = user loaded)
+    console.log(`${label}: Waiting for AuthContext hydration...`);
+    await page.waitForFunction(async () => {
+      const logoutBtn = document.querySelector("[data-testid='logout-button']");
+      return !!logoutBtn;
+    }, { timeout: 15000 }).then(() => {
+      console.log(`${label}: AuthContext hydrated (logout-button visible)`);
+    }).catch((e) => {
+      console.error(`${label}: AuthContext hydration timed out:`, e.message);
+    });
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
@@ -177,8 +185,16 @@ export async function loginAndStoreState({
     capturedSession = await waitForAndCaptureSession(page, label);
     console.log(`${label}: Supabase session captured (already authenticated)`);
 
-    // Wait for AuthContext to complete hydration
-    await page.waitForTimeout(5000);
+    // Wait for AuthContext to hydrate (logout-button visible = user loaded)
+    console.log(`${label}: Waiting for AuthContext hydration...`);
+    await page.waitForFunction(async () => {
+      const logoutBtn = document.querySelector("[data-testid='logout-button']");
+      return !!logoutBtn;
+    }, { timeout: 15000 }).then(() => {
+      console.log(`${label}: AuthContext hydrated (logout-button visible)`);
+    }).catch((e) => {
+      console.error(`${label}: AuthContext hydration timed out:`, e.message);
+    });
   }
 
   // Now capture storage state (cookies, localStorage) after all navigation is done
@@ -201,6 +217,15 @@ export async function loginAndStoreState({
     return data;
   });
 
+  // Validate captured session has all required fields
+  if (!capturedSession) {
+    throw new Error(`${label}: No supabaseSession captured - authentication failed`);
+  }
+  if (!capturedSession.access_token || !capturedSession.refresh_token || !capturedSession.user) {
+    throw new Error(`${label}: Invalid supabaseSession captured - missing required fields: ${JSON.stringify(Object.keys(capturedSession))}`);
+  }
+  console.log(`${label}: Validated supabaseSession - user: ${capturedSession.user.id?.slice(0, 8)}`);
+
   // Save combined state with localStorage and Supabase session
   const combinedState: AuthState = {
     ...storageState,
@@ -211,11 +236,11 @@ export async function loginAndStoreState({
         ...Object.entries(localStorageData).map(([name, value]) => ({ name, value }))
       ]
     })),
-    supabaseSession: capturedSession || undefined,
+    supabaseSession: capturedSession,
   };
 
   fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
-  console.log(`${label}: Auth state saved to ${authFile}`);
+  console.log(`${label}: Auth state saved to ${authFile} (with supabaseSession)`);
 }
 
 /**
