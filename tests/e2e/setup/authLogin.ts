@@ -54,12 +54,17 @@ function getFullConsent() {
  * Returns the session object or throws on timeout.
  */
 async function waitForAndCaptureSession(page: Page, label: string, timeout = 60000): Promise<any> {
-  console.log(`${label}: Waiting for and capturing Supabase session...`);
+  console.log(`${label}: [Node] Waiting for and capturing Supabase session...`);
+  process.stdout.write(`${label}: [Node] Waiting for and capturing Supabase session...\n`);
 
   const startTime = Date.now();
-  const pollInterval = 500;
+  const pollInterval = 2000;
+  let lastLogTime = 0;
 
   while (Date.now() - startTime < timeout) {
+    console.log(`${label}: [Node] Polling for session... (${Math.round((Date.now() - startTime) / 1000)}s elapsed)`);
+    process.stdout.write(`${label}: [Node] Polling for session... (${Math.round((Date.now() - startTime) / 1000)}s elapsed)\n`);
+
     const sessionData = await page.evaluate(async () => {
       if (typeof window !== "undefined" && (window as any).__supabase) {
         try {
@@ -81,22 +86,50 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
           if (error) {
             console.error(`[${label}] Supabase getSession error:`, error.message);
           }
+          // Return info about why no session
+          return { _debug: 'no session', hasSupabase: true };
         } catch (e) {
           console.error(`[${label}] Supabase getSession exception:`, e);
+          return { _debug: 'exception', error: String(e) };
         }
       }
-      return null;
+      return { _debug: 'no __supabase' };
     });
 
+    console.log(`${label}: [Node] Poll result:`, JSON.stringify(sessionData));
+    process.stdout.write(`${label}: [Node] Poll result: ${JSON.stringify(sessionData)}\n`);
+
     if (sessionData && sessionData.access_token && sessionData.refresh_token && sessionData.user) {
-      console.log(`${label}: Captured supabaseSession: YES`);
-      process.stdout.write(`${label}: Captured supabaseSession: YES\n`);
+      console.log(`${label}: [Node] Captured supabaseSession: YES`);
+      process.stdout.write(`${label}: [Node] Captured supabaseSession: YES\n`);
       return sessionData;
+    }
+
+    // Log debug info every 10 seconds
+    if (Date.now() - lastLogTime > 10000) {
+      console.log(`${label}: [Node] Session poll debug:`, JSON.stringify(sessionData));
+      lastLogTime = Date.now();
     }
 
     // Wait before next poll
     await new Promise(resolve => setTimeout(resolve, pollInterval));
   }
+
+  // Final debug attempt
+  console.log(`${label}: [Node] Final debug attempt...`);
+  const finalDebug = await page.evaluate(async () => {
+    if (typeof window !== "undefined" && (window as any).__supabase) {
+      try {
+        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+        return { session: !!session, error: error?.message, hasSupabase: true };
+      } catch (e) {
+        return { error: String(e), hasSupabase: true };
+      }
+    }
+    return { hasSupabase: false };
+  });
+  console.error(`${label}: [Node] Final session debug:`, JSON.stringify(finalDebug));
+  process.stdout.write(`${label}: [Node] Final session debug: ${JSON.stringify(finalDebug)}\n`);
 
   throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
 }
