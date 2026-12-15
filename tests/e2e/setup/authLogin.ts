@@ -155,16 +155,19 @@ export async function loginAndStoreState({
   const supabaseSession = await page.evaluate(async () => {
     try {
       // Try to get the session from the Supabase client if available on window
-      // This requires the app to expose supabase on window in test mode
       if (typeof window !== "undefined" && (window as any).__supabase) {
-        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+        console.log("[authLogin] Session capture:", session ? "success" : "null", error ? error.message : "");
         return session;
+      } else {
+        console.log("[authLogin] window.__supabase not available");
       }
-    } catch {
-      // Ignore errors, session capture is best-effort
+    } catch (e) {
+      console.log("[authLogin] Session capture error:", e);
     }
     return null;
   });
+  console.log(`${label}: Captured supabaseSession:`, supabaseSession ? "YES" : "NO");
 
   // Also capture localStorage for cookie consent
   const localStorageData = await page.evaluate(() => {
