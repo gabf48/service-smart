@@ -44,20 +44,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const hydrate = async (sessionUser: any) => {
-    if (sessionUser) {
-      const [r, access] = await Promise.all([
-        getUserRole(sessionUser.id),
-        getAdminMenuAccess(sessionUser.id),
-      ]);
-      setUser(sessionUser);
-      setRole(r);
-      setAdminMenuAccess(access);
-    } else {
+    try {
+      if (sessionUser) {
+        const [r, access] = await Promise.all([
+          getUserRole(sessionUser.id),
+          getAdminMenuAccess(sessionUser.id),
+        ]);
+        setUser(sessionUser);
+        setRole(r);
+        setAdminMenuAccess(access);
+      } else {
+        setUser(null);
+        setRole(null);
+        setAdminMenuAccess({});
+      }
+    } catch (error) {
+      console.error("AuthContext: hydrate failed", error);
       setUser(null);
       setRole(null);
       setAdminMenuAccess({});
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const refreshAuth = async () => {

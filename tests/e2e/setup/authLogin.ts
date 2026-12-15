@@ -134,7 +134,28 @@ export async function loginAndStoreState({
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
   // This runs on the checkUrl page where middleware has run and session is established
   if (verifySelector) {
-    await expect(page.locator(verifySelector)).toBeVisible({ timeout: 60000 });
+    // Set up console error listener for debugging
+    const consoleErrors: string[] = [];
+    page.on("console", msg => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    try {
+      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 60000 });
+    } catch (error) {
+      // Log debugging info on failure
+      console.log(`${label}: Verification failed for ${verifySelector}`);
+      console.log(`${label}: Current URL: ${page.url()}`);
+      console.log(`${label}: Console errors: ${consoleErrors.join("; ") || "none"}`);
+
+      // Get page content for debugging
+      const bodyText = await page.locator("body").textContent();
+      console.log(`${label}: Page body (first 2000 chars): ${bodyText?.slice(0, 2000)}`);
+
+      throw error;
+    }
   }
 
   // Capture storage state AFTER verification, so cookies are captured on the verified page
