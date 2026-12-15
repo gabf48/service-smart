@@ -89,6 +89,12 @@ export async function loginAndStoreState({
     await page.getByTestId("login-submit").click();
 
     await expectLoginSucceeded(page, successUrl, label);
+
+    // After login redirect, reload the page to trigger middleware
+    // This ensures Supabase cookies are properly set via server-side session refresh
+    await page.reload({ waitUntil: "load" });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(3000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
