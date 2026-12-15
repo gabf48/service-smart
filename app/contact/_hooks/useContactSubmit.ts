@@ -55,7 +55,7 @@ export function useContactSubmit() {
 
       setNotice({
         type: "success",
-        text: "Mesaj trimis cu succes. Îți răspundem cât mai rapid. Dacă ai atașat fișiere, le-am primit.",
+        text: "Mesaj trimis cu succes! Te vom contacta cât mai curând posibil — poate chiar te vom suna.",
       });
 
       onSuccess();
