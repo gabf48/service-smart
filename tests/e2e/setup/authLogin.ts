@@ -233,6 +233,25 @@ export async function loginAndStoreState({
     console.log(`${label}: After loading - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
   }
 
+  // If neither logout-button nor login-form found after loading, wait for Supabase session
+  // This handles public pages (like /reviews) where authenticated user's session restores after initial load
+  if (!hasLogoutBtn && !hasLoginForm) {
+    console.log(`${label}: No auth indicators found, waiting for Supabase session to restore...`);
+    await page.waitForFunction(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return !!session;
+      }
+      return false;
+    }, { timeout: 60000 }).catch(async () => {
+      console.error(`${label}: Timeout waiting for Supabase session. Page title: ${await page.title()}`);
+    });
+    // Re-check after session restore
+    hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
+    hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+    console.log(`${label}: After session wait - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+  }
+
   // If login form is present, we need to log in
   if (hasLoginForm || page.url().includes("/login")) {
     console.log(`${label}: Not authenticated, performing login...`);
