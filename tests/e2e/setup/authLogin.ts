@@ -106,11 +106,13 @@ export async function loginAndStoreState({
   if (loginRedirectUrl) {
     await page.goto(loginRedirectUrl, { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(2000);
+    // Wait longer for Supabase client to restore session from cookies
+    // The reviews page shows "Se încarcă..." while authLoading is true
+    await page.waitForTimeout(5000);
 
     // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
     if (verifySelector) {
-      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 15000 });
+      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
     }
   }
 
