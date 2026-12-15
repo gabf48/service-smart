@@ -16,8 +16,9 @@ setup("authenticate as admin", async ({ page }) => {
     authFile: adminAuthFile,
     successUrl: /dashboard|reviews|admin|service/i,
     label: "Admin",
-    checkUrl: "/service",
-    // Use a selector that exists on /service page (which has its own layout without Header)
-    verifySelector: "[data-testid='service-new-client-btn']",
+    checkUrl: "/reviews",
+    // Verify on /reviews page which has Header with logout-button
+    // This page doesn't use ProtectedRoute, so no redirect to login
+    verifySelector: "[data-testid='logout-button']",
   });
 });

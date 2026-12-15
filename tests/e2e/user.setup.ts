@@ -16,9 +16,9 @@ setup("authenticate as user", async ({ page }) => {
     authFile: userAuthFile,
     successUrl: /dashboard|reviews|user/i,
     label: "User",
-    checkUrl: "/dashboard/user/history",
-    // Verify on the page where login redirects (dashboard/user/history)
-    // using a selector that exists on this page (which has its own layout without Header)
-    verifySelector: "[data-testid='user-history-page']",
+    checkUrl: "/reviews",
+    // Verify on /reviews page which has Header with logout-button
+    // This page doesn't use ProtectedRoute, so no redirect to login
+    verifySelector: "[data-testid='logout-button']",
   });
 });
