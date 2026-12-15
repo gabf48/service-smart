@@ -32,6 +32,7 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseKey, {
 });
 
 // Expose supabase client on window for E2E test session capture
-if (typeof window !== "undefined" && process.env.NODE_ENV === "test") {
+// Always expose in browser (not just test mode) so Playwright can poll session on production
+if (typeof window !== "undefined") {
   (window as any).__supabase = supabase;
 }
