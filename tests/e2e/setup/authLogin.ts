@@ -146,8 +146,10 @@ export async function loginAndStoreState({
 
   // Capture storage state AFTER session is confirmed and AuthContext has hydrated
   // This ensures cookies are captured on a page where the session is established
+  console.log(`${label}: Starting capture phase...`);
   await page.waitForLoadState("load");
   await page.waitForTimeout(1000);
+  console.log(`${label}: Got storageState from context`);
   const storageState = await page.context().storageState() as StorageState;
 
   // Also capture the Supabase session from the browser for reliable restoration
@@ -179,8 +181,10 @@ export async function loginAndStoreState({
 
   const supabaseSession = supabaseSessionResult.session;
 
-  // Also capture localStorage for cookie consent
-  const localStorageData = await page.evaluate(() => {
+  console.log(`${label}: Capturing supabaseSession from window.__supabase...`);
+  // Also capture the Supabase session from the browser for reliable restoration
+  // This works around HttpOnly cookies not being captured by Playwright's storageState
+  const supabaseSessionResult = await page.evaluate(async () => {
     const data: Record<string, string> = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
