@@ -87,13 +87,9 @@ export async function loginAndStoreState({
     await expect(page).toHaveURL(successUrl);
   }
 
-  // Wait for auth cookies to be set on the login redirect page (capture cookies early)
+  // Wait for auth cookies to be set on the login redirect page
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(3000);
-
-  // Capture storage state immediately after login redirect, before any navigation
-  // This ensures we get the fresh session cookies
-  const storageState = await page.context().storageState() as StorageState;
 
   // If a login redirect URL is specified, navigate there to verify session is established
   // on a page without complex layout dependencies (like MFA checks)
@@ -107,6 +103,12 @@ export async function loginAndStoreState({
       await expect(page.locator(verifySelector)).toBeVisible({ timeout: 15000 });
     }
   }
+
+  // Capture storage state AFTER verification, so cookies are captured on the verified page
+  // This ensures the cookies work on the page where tests will run
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000);
+  const storageState = await page.context().storageState() as StorageState;
 
   // Also capture localStorage for cookie consent
   const localStorageData = await page.evaluate(() => {
