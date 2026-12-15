@@ -52,7 +52,9 @@ export async function middleware(request: NextRequest) {
   const responseCookieNames = response.cookies.getAll().map(c => c.name);
   console.log("MIDDLEWARE:", {
     path: request.nextUrl.pathname,
+    host,
     user: user?.id?.slice(0, 8),
+    userEmail: user?.email,
     error: error?.message,
     requestCookies: requestCookieNames,
     responseCookies: responseCookieNames
