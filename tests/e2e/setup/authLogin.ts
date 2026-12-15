@@ -49,40 +49,56 @@ function getFullConsent() {
 }
 
 /**
- * Wait for Supabase session to be available AND capture it in a single browser context evaluation.
- * This avoids race conditions between waitForFunction and page.evaluate.
+ * Wait for Supabase session to be available AND capture it.
+ * Uses page.evaluate with polling to avoid waitForFunction serialization issues.
  * Returns the session object or throws on timeout.
  */
 async function waitForAndCaptureSession(page: Page, label: string, timeout = 60000): Promise<any> {
   console.log(`${label}: Waiting for and capturing Supabase session...`);
 
-  const session = await page.waitForFunction(async () => {
-    if (typeof window !== "undefined" && (window as any).__supabase) {
-      const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
-      if (session) {
-        // Return the session data (serializable)
-        return {
-          access_token: session.access_token,
-          refresh_token: session.refresh_token,
-          expires_at: session.expires_at,
-          user: session.user,
-        };
-      }
-      if (error) {
-        console.error(`[${label}] Supabase getSession error:`, error.message);
-      }
-    }
-    return null; // Continue waiting
-  }, { timeout });
+  const startTime = Date.now();
+  const pollInterval = 500;
 
-  if (!session) {
-    throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
+  while (Date.now() - startTime < timeout) {
+    const sessionData = await page.evaluate(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        try {
+          const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+          if (session) {
+            // Return plain serializable object
+            return {
+              access_token: session.access_token,
+              refresh_token: session.refresh_token,
+              expires_at: session.expires_at,
+              user: session.user ? {
+                id: session.user.id,
+                email: session.user.email,
+                user_metadata: session.user.user_metadata,
+                app_metadata: session.user.app_metadata,
+              } : null,
+            };
+          }
+          if (error) {
+            console.error(`[${label}] Supabase getSession error:`, error.message);
+          }
+        } catch (e) {
+          console.error(`[${label}] Supabase getSession exception:`, e);
+        }
+      }
+      return null;
+    });
+
+    if (sessionData && sessionData.access_token && sessionData.refresh_token && sessionData.user) {
+      console.log(`${label}: Captured supabaseSession: YES`);
+      process.stdout.write(`${label}: Captured supabaseSession: YES\n`);
+      return sessionData;
+    }
+
+    // Wait before next poll
+    await new Promise(resolve => setTimeout(resolve, pollInterval));
   }
 
-  console.log(`${label}: Captured supabaseSession: YES`);
-  process.stdout.write(`${label}: Captured supabaseSession: YES\n`);
-
-  return session;
+  throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
 }
 
 export async function loginAndStoreState({
