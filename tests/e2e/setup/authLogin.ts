@@ -192,7 +192,7 @@ export async function loginAndStoreState({
     const logoutBtn = document.querySelector("[data-testid='logout-button']");
     const loginForm = document.querySelector("[data-testid='login-form']") || document.querySelector("form[data-testid='login-form']");
     return !!logoutBtn || !!loginForm;
-  }, { timeout: 30000 }).catch(() => {
+  }, { timeout: 30000 }).catch(async () => {
     // Timeout - log page content for debugging
     console.error(`${label}: Timeout waiting for auth indicator. Page title: ${await page.title()}`);
   });
