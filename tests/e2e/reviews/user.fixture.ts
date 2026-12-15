@@ -40,13 +40,18 @@ export const test = base.extend({
         }, supabaseSession);
 
         // Wait for session to be established
+        console.log("[user.fixture] Waiting for session restoration after navigation to:", url);
         await page.waitForFunction(async () => {
           if (typeof window !== "undefined" && (window as any).__supabase) {
             const { data: { session } } = await (window as any).__supabase.auth.getSession();
             return !!session;
           }
           return false;
-        }, { timeout: 10000 }).catch(() => {});
+        }, { timeout: 10000 }).then(() => {
+          console.log("[user.fixture] Session restored after navigation");
+        }).catch((e) => {
+          console.error("[user.fixture] Session restoration timed out:", e.message);
+        });
       }
       return result;
     };
