@@ -90,29 +90,21 @@ export async function loginAndStoreState({
 
     await expectLoginSucceeded(page, successUrl, label);
 
-    // After login redirect, reload the page to trigger middleware
-    // This ensures Supabase cookies are properly set via server-side session refresh
-    // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
-    await page.reload({ waitUntil: "load" });
-    await page.waitForTimeout(8000);
+    // After login redirect (client-side), do a FULL PAGE NAVIGATION to checkUrl
+    // to trigger Next.js middleware which refreshes the Supabase session on the server
+    // Client-side router.push() does NOT trigger middleware
+    console.log(`${label}: Login succeeded, navigating to ${checkUrl} to trigger middleware...`);
+    await page.goto(checkUrl, { waitUntil: "load" });
+    // Wait for middleware to run and Supabase client to restore session
+    await page.waitForTimeout(10000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
   }
 
-  // Wait for auth cookies to be set on the login redirect page
-  await page.waitForLoadState("load");
-  await page.waitForTimeout(3000);
-
-  // Reload once more to ensure middleware has run and session is fully established
-  // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
-  await page.reload({ waitUntil: "load" });
-  // Wait longer for Supabase client to restore session from cookies and useAuth to finish loading
-  await page.waitForTimeout(15000);
-
   // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
-  // This runs on the current page (where login redirected to, or the checkUrl if already authenticated)
+  // This runs on the checkUrl page where middleware has run and session is established
   if (verifySelector) {
     await expect(page.locator(verifySelector)).toBeVisible({ timeout: 60000 });
   }
