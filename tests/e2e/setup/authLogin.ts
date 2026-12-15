@@ -133,32 +133,6 @@ export async function loginAndStoreState({
   };
 
   fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
-
-  // Also capture localStorage for cookie consent
-  const localStorageData = await page.evaluate(() => {
-    const data: Record<string, string> = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key) {
-        data[key] = localStorage.getItem(key) || "";
-      }
-    }
-    return data;
-  });
-
-  // Save combined state with localStorage
-  const combinedState = {
-    ...storageState,
-    origins: storageState.origins.map(origin => ({
-      ...origin,
-      localStorage: [
-        ...(origin.localStorage || []),
-        ...Object.entries(localStorageData).map(([name, value]) => ({ name, value }))
-      ]
-    }))
-  };
-
-  fs.writeFileSync(authFile, JSON.stringify(combinedState, null, 2));
 }
 
 /**
