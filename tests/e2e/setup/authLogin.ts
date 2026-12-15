@@ -105,11 +105,25 @@ export async function loginAndStoreState({
       }
       return false;
     }, { timeout: 60000 });
-    console.log(`${label}: Supabase session restored`);
+    console.log(`${label}: Supabase session restored (pre-reload)`);
 
     // Reload once more to force React to re-render with the restored session
     // The useAuth hook may not have updated its state yet even though session is available
     await page.reload({ waitUntil: "load" });
+
+    // CRITICAL: After reload, a NEW Supabase client is created in the browser.
+    // We must wait for THIS client to read the cookies and restore the session.
+    // Poll window.__supabase again after reload.
+    await page.waitForFunction(async () => {
+      if (typeof window !== "undefined" && (window as any).__supabase) {
+        const { data: { session } } = await (window as any).__supabase.auth.getSession();
+        return !!session;
+      }
+      return false;
+    }, { timeout: 60000 });
+    console.log(`${label}: Supabase session restored (post-reload)`);
+
+    // Additional wait for AuthContext to complete DB queries (getUserRole, getAdminMenuAccess)
     await page.waitForTimeout(5000);
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
