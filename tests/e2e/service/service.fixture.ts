@@ -52,6 +52,12 @@ export const test = base.extend({
         }).catch((e) => {
           console.error("[service.fixture] Session restoration timed out:", e.message);
         });
+
+        // Wait for AuthContext to hydrate (user role, permissions, etc.)
+        // This ensures React components like Header have the correct auth state
+        console.log("[service.fixture] Waiting for AuthContext hydration...");
+        await page.waitForTimeout(3000);
+        console.log("[service.fixture] AuthContext hydration wait complete");
       }
       return result;
     };
