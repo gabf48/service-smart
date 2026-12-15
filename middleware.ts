@@ -35,6 +35,8 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => {
+            // Debug: log cookies being set by middleware
+            console.log("[Middleware] Setting cookie:", name, options);
             response.cookies.set(name, value, options);
           });
         },
@@ -43,14 +45,17 @@ export async function middleware(request: NextRequest) {
   );
 
   // Refresh session if expired - required for Server Components
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser();
 
   // Debug: log cookies and user
-  const cookieNames = request.cookies.getAll().map(c => c.name);
+  const requestCookieNames = request.cookies.getAll().map(c => c.name);
+  const responseCookieNames = response.cookies.getAll().map(c => c.name);
   console.log("MIDDLEWARE:", {
     path: request.nextUrl.pathname,
     user: user?.id?.slice(0, 8),
-    cookies: cookieNames
+    error: error?.message,
+    requestCookies: requestCookieNames,
+    responseCookies: responseCookieNames
   });
 
   return response;

@@ -200,12 +200,14 @@ export async function loginAndStoreState({
   let capturedSession: any = null;
 
   // Wait for either logout button (authenticated) or login form (unauthenticated) to appear
-  // This is more reliable than checking URL, as the page might not redirect
-  console.log(`${label}: Waiting for auth state indicator (logout-button or login-form)...`);
+  // Also handle the "Se verifică accesul..." loading state on dashboard pages
+  console.log(`${label}: Waiting for auth state indicator (logout-button, login-form, or loading to complete)...`);
   await page.waitForFunction(async () => {
     const logoutBtn = document.querySelector("[data-testid='logout-button']");
     const loginForm = document.querySelector("[data-testid='login-form']") || document.querySelector("form[data-testid='login-form']");
-    return !!logoutBtn || !!loginForm;
+    const loadingText = document.body.innerText.includes("Se verifică accesul");
+    // Return true if we have a clear auth indicator OR loading has finished (no loading text)
+    return !!logoutBtn || !!loginForm || !loadingText;
   }, { timeout: 30000 }).catch(async () => {
     // Timeout - log page content for debugging
     console.error(`${label}: Timeout waiting for auth indicator. Page title: ${await page.title()}`);
@@ -214,8 +216,19 @@ export async function loginAndStoreState({
   // Check which indicator appeared
   const hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
   const hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+  const hasLoadingText = await page.locator("body:has-text('Se verifică accesul')").count() > 0;
 
-  console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+  console.log(`${label}: Auth state check - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}, loading: ${hasLoadingText}`);
+
+  // If still loading, wait for it to complete
+  if (hasLoadingText && !hasLogoutBtn && !hasLoginForm) {
+    console.log(`${label}: Page is loading, waiting for loading to complete...`);
+    await page.waitForFunction(() => !document.body.innerText.includes("Se verifică accesul"), { timeout: 30000 });
+    // Re-check after loading completes
+    hasLogoutBtn = await page.locator("[data-testid='logout-button']").count() > 0;
+    hasLoginForm = await page.locator("[data-testid='login-form'], form[data-testid='login-form']").count() > 0;
+    console.log(`${label}: After loading - logout-button: ${hasLogoutBtn}, login-form: ${hasLoginForm}`);
+  }
 
   // If login form is present, we need to log in
   if (hasLoginForm || page.url().includes("/login")) {
