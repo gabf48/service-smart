@@ -140,6 +140,9 @@ export async function loginAndStoreState({
   // This handles the case where storageState from previous run persists
   await page.goto(checkUrl, { waitUntil: "domcontentloaded" });
 
+  // Debug: log where we landed after initial navigation
+  console.log(`${label}: After goto ${checkUrl}, URL: ${page.url()}, Title: ${await page.title()}`);
+
   let capturedSession: any = null;
 
   // If redirected to login, we need to log in
@@ -147,14 +150,21 @@ export async function loginAndStoreState({
     console.log(`${label}: Not authenticated, performing login...`);
     console.log(`${label}: Current URL: ${page.url()}`);
 
+    // Wait for body to be present first
+    await page.waitForSelector("body", { timeout: 10000 });
+
+    // Debug: log page content before waiting for login form
+    const pageContent = await page.content();
+    console.log(`${label}: Page content preview (first 3000 chars): ${pageContent.slice(0, 3000)}`);
+
     try {
       await expectLoginFormReady(page);
     } catch (e) {
       // Debug: log page content to understand why login form not found
-      const pageContent = await page.content();
+      const pageContent2 = await page.content();
       console.error(`${label}: Login form not found. Page title: ${await page.title()}`);
       console.error(`${label}: Page URL: ${page.url()}`);
-      console.error(`${label}: Page content preview (first 5000 chars): ${pageContent.slice(0, 5000)}`);
+      console.error(`${label}: Page content preview (first 5000 chars): ${pageContent2.slice(0, 5000)}`);
       throw e;
     }
 
