@@ -145,7 +145,18 @@ export async function loginAndStoreState({
   // If redirected to login, we need to log in
   if (page.url().includes("/login")) {
     console.log(`${label}: Not authenticated, performing login...`);
-    await expectLoginFormReady(page);
+    console.log(`${label}: Current URL: ${page.url()}`);
+
+    try {
+      await expectLoginFormReady(page);
+    } catch (e) {
+      // Debug: log page content to understand why login form not found
+      const pageContent = await page.content();
+      console.error(`${label}: Login form not found. Page title: ${await page.title()}`);
+      console.error(`${label}: Page URL: ${page.url()}`);
+      console.error(`${label}: Page content preview (first 5000 chars): ${pageContent.slice(0, 5000)}`);
+      throw e;
+    }
 
     await page.getByTestId("login-input-email").fill(email);
     await page.getByTestId("login-input-password").fill(password);
@@ -192,6 +203,7 @@ export async function loginAndStoreState({
     });
   } else {
     console.log(`${label}: Already authenticated, skipping login`);
+    console.log(`${label}: Current URL: ${page.url()}`);
     // Verify we're on a success URL
     await expect(page).toHaveURL(successUrl);
 
@@ -210,6 +222,11 @@ export async function loginAndStoreState({
       console.log(`${label}: AuthContext hydrated (logout-button visible)`);
     }).catch((e) => {
       console.error(`${label}: AuthContext hydration timed out:`, e.message);
+      // Debug: check if we're actually authenticated
+      const pageContent = await page.content();
+      console.error(`${label}: Page title: ${await page.title()}`);
+      console.error(`${label}: Page URL: ${page.url()}`);
+      console.error(`${label}: Page content preview: ${pageContent.slice(0, 3000)}`);
     });
   }
 
