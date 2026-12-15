@@ -14,7 +14,9 @@ setup("authenticate as user", async ({ page }) => {
     successUrl: /dashboard|reviews|user/i,
     label: "User",
     checkUrl: "/dashboard/user/history",
-    loginRedirectUrl: "/reviews",
+    // Verify on the page where login redirects (dashboard/user/history)
+    // instead of navigating to /reviews, to ensure session is captured
+    // where middleware has run and cookies are set
     verifySelector: "[data-testid='logout-button']",
   });
 });

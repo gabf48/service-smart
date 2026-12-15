@@ -14,5 +14,6 @@ setup("authenticate as admin", async ({ page }) => {
     successUrl: /dashboard|reviews|admin|service/i,
     label: "Admin",
     checkUrl: "/service",
+    verifySelector: "[data-testid='logout-button']",
   });
 });

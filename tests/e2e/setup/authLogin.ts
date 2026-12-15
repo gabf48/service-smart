@@ -56,7 +56,6 @@ export async function loginAndStoreState({
   successUrl,
   label,
   checkUrl = "/dashboard/user/history",
-  loginRedirectUrl,
   verifySelector,
 }: {
   page: Page;
@@ -66,7 +65,6 @@ export async function loginAndStoreState({
   successUrl: RegExp;
   label: string;
   checkUrl?: string;
-  loginRedirectUrl?: string;
   verifySelector?: string;
 }) {
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
@@ -101,21 +99,10 @@ export async function loginAndStoreState({
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(3000);
 
-  // If a login redirect URL is specified, navigate there to verify session is established
-  // on a page without complex layout dependencies (like MFA checks)
-  if (loginRedirectUrl) {
-    await page.goto(loginRedirectUrl, { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
-    // Reload to ensure middleware runs and cookies are properly set for client-side Supabase
-    // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
-    await page.reload({ waitUntil: "load" });
-    // Wait for Supabase client to restore session from cookies
-    await page.waitForTimeout(5000);
-
-    // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
-    if (verifySelector) {
-      await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
-    }
+  // Optionally verify auth by waiting for a specific selector that only appears when user is loaded
+  // This runs on the current page (where login redirected to, or the checkUrl if already authenticated)
+  if (verifySelector) {
+    await expect(page.locator(verifySelector)).toBeVisible({ timeout: 30000 });
   }
 
   // Capture storage state AFTER verification, so cookies are captured on the verified page
