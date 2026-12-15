@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Store in Supabase (contacts table)
+    // Store in Supabase (contacts table) - use service role to bypass RLS for public form
     console.log("Contact API: env check:", {
       url: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
       anonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -106,20 +106,18 @@ export async function POST(request: NextRequest) {
       resendKey: !!process.env.RESEND_API_KEY,
     });
 
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
+    // Create admin client with service role key (bypasses RLS)
+    const supabaseAdmin = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
       {
         cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
+          getAll() { return []; },
         },
       }
     );
 
-    const { error, data } = await supabase.from("contacts").insert({
+    const { error, data } = await supabaseAdmin.from("contacts").insert({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone?.trim() || null,
