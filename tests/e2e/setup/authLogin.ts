@@ -107,8 +107,8 @@ export async function loginAndStoreState({
     await page.goto(loginRedirectUrl, { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     // Reload to ensure middleware runs and cookies are properly set for client-side Supabase
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    // Use 'load' instead of 'networkidle' to avoid hanging on long-lived connections
+    await page.reload({ waitUntil: "load" });
     // Wait for Supabase client to restore session from cookies
     await page.waitForTimeout(5000);
 
