@@ -1,0 +1,21 @@
+{
+  "name": "Service Smart - Reparații Laptop & PC Cluj-Napoca",
+  "short_name": "Service Smart",
+  "description": "Reparații laptop și PC în Cluj-Napoca. Rapid, corect și fără complicații.",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo1.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "utilities"],
+  "lang": "ro",
+  "dir": "ltr"
+}

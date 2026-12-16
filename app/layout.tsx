@@ -9,18 +9,83 @@ import CookieBanner from "@/components/CookieBanner";
 import CookieSettings from "@/components/CookieSettings";
 import { AnalyticsScript } from "@/components/ConditionalScript";
 
+const siteUrl = "https://service-smart.ro";
+const siteName = "Service Smart";
+const description = "Reparații laptop și PC în Cluj-Napoca. Rapid, corect și fără complicații. Service autorizat, garanție pe piese și muncă. Programare online.";
+const ogImage = "/logo1.png";
+
 export const metadata: Metadata = {
   title: {
-    default: "Service Smart",
+    default: "Reparații Laptop & PC Cluj-Napoca – Rapid & Garantat | Service Smart",
     template: "%s | Service Smart",
   },
-  description: "Reparații laptop și PC în Cluj-Napoca. Rapid, corect și fără complicații.",
+  description,
+  keywords: [
+    "reparații laptop Cluj",
+    "service laptop Cluj-Napoca",
+    "reparații PC Cluj",
+    "service calculatores Cluj",
+    "instalare Windows Cluj",
+    "reparații hardware laptop",
+    "service IT Cluj-Napoca",
+  ],
+  authors: [{ name: "Service Smart", url: siteUrl }],
+  creator: "Service Smart",
+  publisher: "Service Smart",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "ro_RO",
+    url: siteUrl,
+    siteName,
+    title: "Reparații Laptop & PC Cluj-Napoca – Rapid & Garantat",
+    description,
+    images: [
+      {
+        url: ogImage,
+        width: 1200,
+        height: 630,
+        alt: "Service Smart - Reparații Laptop & PC Cluj-Napoca",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: "@servicesmartro",
+    creator: "@servicesmartro",
+    title: "Reparații Laptop & PC Cluj-Napoca – Rapid & Garantat",
+    description,
+    images: [ogImage],
+  },
   icons: {
     icon: "/logo1.png",
+    shortcut: "/logo1.png",
+    apple: "/logo1.png",
   },
-  metadataBase: new URL("https://service-smart.ro"),
+  manifest: "/manifest.json",
+  metadataBase: new URL(siteUrl),
+  alternates: {
+    canonical: siteUrl,
+    languages: {
+      "ro-RO": siteUrl,
+      "x-default": siteUrl,
+    },
+  },
   other: {
     profitshareid: "27b26e6a279d37946a63ab65de8bf485",
+  },
+  verification: {
+    google: "google-site-verification-code", // Replace with actual code
   },
 };
 

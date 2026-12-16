@@ -3,6 +3,7 @@
 import { ReviewsHero } from "./_components/ReviewsHero";
 import { ReviewsList } from "./_components/ReviewsList";
 import { ReviewModal } from "./_components/ReviewModal";
+import { ReviewSchema } from "./_components/ReviewSchema";
 import { useReviews } from "./_hooks/useReviews";
 import { useReviewForm } from "./_hooks/useReviewForm";
 import { useReviewsPage } from "./_hooks/useReviewsPage";
@@ -32,6 +33,7 @@ export default function Page() {
 
   return (
     <div className="space-bg min-h-dvh text-white" data-testid="reviews-page">
+      <ReviewSchema reviews={reviews} avgRating={avg} reviewCount={count} />
       <ReviewsHero
         avg={avg}
         count={count}
