@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "type": "model",
+      "format": "🤖 {model}"
+    },
+    {
+      "type": "status",
+      "format": {
+        "thinking": "🧠 GÂNDIT...",
+        "waiting": "⏳ AȘTEPT...",
+        "done": "✅ GATA",
+        "error": "❌ EROARE"
+      }
+    },
+    {
+      "type": "tokens",
+      "format": "🪙 {used}/{limit} ({percent}%)"
+    },
+    {
+      "type": "time",
+      "format": "⏱️ {elapsed}"
+    },
+    {
+      "type": "directory",
+      "format": "📁 {basename}"
+    }
+  ],
+  "theme": {
+    "thinking": "#ffcc00",
+    "waiting": "#00d4aa",
+    "done": "#00ff88",
+    "error": "#ff4444"
+  },
+  "position": "right",
+  "alwaysVisible": true
+}
