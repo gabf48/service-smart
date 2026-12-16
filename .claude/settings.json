@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "afplay /System/Library/Sounds/Glass.aiff"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "afplay /System/Library/Sounds/Hero.aiff && osascript -e 'display notification \"Claude a terminat de gândit sau așteaptă input\" with title \"Claude Code\" subtitle \"Gata de acțiune\"'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "afplay /System/Library/Sounds/Sosumi.aiff && osascript -e 'display notification \"Sesia s-a încheiat\" with title \"Claude Code\" subtitle \"Stop complet\"'"
+          }
+        ]
+      }
+    ]
+  }
+}
