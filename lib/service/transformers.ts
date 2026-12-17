@@ -34,6 +34,7 @@ interface RawDevice extends RawRow {
   express_service_code: string;
   serial_number: string;
   notes: string;
+  ai_discussion_link: string;
   status_id: string | null;
   created_at: string;
   status?: RawRow | null;
@@ -72,6 +73,7 @@ export function transformDeviceStatuses(devices: RawDevice[]): Array<{
   status_id: string | null;
   status_name: string;
   status_color: string;
+  ai_discussion_link: string;
 }> {
   const deviceStatuses = devices.map((d) => ({
     id: d.id,
@@ -79,6 +81,7 @@ export function transformDeviceStatuses(devices: RawDevice[]): Array<{
     status_id: d.status_id,
     status_name: (d.status?.name as string) || 'Fără status',
     status_color: (d.status?.color as string) || '#8b949e',
+    ai_discussion_link: (d.ai_discussion_link as string) || '',
   }));
 
   return deviceStatuses;
@@ -189,6 +192,7 @@ export function transformClientListItem(row: RawRow): ClientListItem {
       status_id: row.status_id as string,
       status_name: (row.status as RawRow).name as string,
       status_color: (row.status as RawRow).color as string,
+      ai_discussion_link: '',
     }];
   }
 

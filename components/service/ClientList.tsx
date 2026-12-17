@@ -4,7 +4,7 @@ import React, { useState, useMemo } from "react";
 import type { ClientListItem, ServiceStatus } from "@/lib/service/types";
 import { formatMoney, getStatusBadgeStyle } from "@/lib/service/utils";
 
-type SortField = 'name' | 'status_name' | 'phone' | 'model' | 'total_income' | 'total_expense' | 'profit' | 'created_at' | 'updated_at';
+type SortField = 'name' | 'status_name' | 'phone' | 'model' | 'ai_link' | 'total_income' | 'total_expense' | 'profit' | 'created_at' | 'updated_at';
 type SortDirection = 'asc' | 'desc';
 
 interface ClientListProps {
@@ -16,7 +16,7 @@ interface ClientListProps {
   onClientDelete: (clientId: string) => Promise<void>;
 }
 
-const SORTABLE_FIELDS: SortField[] = ['name', 'status_name', 'phone', 'model', 'total_income', 'total_expense', 'profit', 'created_at', 'updated_at'];
+const SORTABLE_FIELDS: SortField[] = ['name', 'status_name', 'phone', 'model', 'ai_link', 'total_income', 'total_expense', 'profit', 'created_at', 'updated_at'];
 
 function getSortValue(client: ClientListItem, field: SortField): string | number {
   switch (field) {
@@ -30,6 +30,8 @@ function getSortValue(client: ClientListItem, field: SortField): string | number
       return client.phone;
     case 'model':
       return getPrimaryDeviceStatus(client) ? (client.device_statuses?.[0]?.model || '').toLowerCase() : (client.devices || '').toLowerCase();
+    case 'ai_link':
+      return getPrimaryDeviceStatus(client) ? (client.device_statuses?.[0]?.ai_discussion_link || '').toLowerCase() : '';
     case 'total_income':
       return client.total_income || 0;
     case 'total_expense':
@@ -161,6 +163,9 @@ export function ClientList({
                 <th className={getSortHeaderClass('model')} onClick={() => handleSort('model')}>
                   <div className="flex items-center gap-1">Dispozitiv {getSortIcon('model')}</div>
                 </th>
+                <th className={getSortHeaderClass('ai_link')} onClick={() => handleSort('ai_link')}>
+                  <div className="flex items-center gap-1">Link AI {getSortIcon('ai_link')}</div>
+                </th>
                 <th className={getSortHeaderClass('total_income')} onClick={() => handleSort('total_income')}>
                   <div className="flex items-center gap-1 justify-end">Încasat {getSortIcon('total_income')}</div>
                 </th>
@@ -216,6 +221,21 @@ export function ClientList({
                       <td className="px-3 py-2 text-gray-400 max-w-xs truncate" data-testid={`service-client-device-${c.id}`}>
                         {primaryStatus ? deviceStatuses[0]?.model || '—' : c.devices}
                       </td>
+                      <td className="px-3 py-2 text-left max-w-xs" data-testid={`service-client-ai-link-${c.id}`}>
+                        {primaryStatus && deviceStatuses[0]?.ai_discussion_link ? (
+                          <a
+                            href={deviceStatuses[0].ai_discussion_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-400 hover:text-blue-300 underline truncate block max-w-xs"
+                            title={deviceStatuses[0].ai_discussion_link}
+                          >
+                            🤖 Discuție AI
+                          </a>
+                        ) : (
+                          <span className="text-gray-500">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-right text-green-400" data-testid={`service-client-income-${c.id}`}>{formatMoney(c.total_income)}</td>
                       <td className="px-3 py-2 text-right text-red-400" data-testid={`service-client-expense-${c.id}`}>{formatMoney(c.total_expense)}</td>
                       <td className="px-3 py-2 text-right font-bold" style={{ color: c.profit >= 0 ? "#3fb950" : "#f85149" }} data-testid={`service-client-profit-${c.id}`}>
@@ -242,6 +262,8 @@ export function ClientList({
                     {/* Expanded device rows - inline table rows */}
                     {hasMultipleDevices && expanded && deviceStatuses.slice(1).map((ds, idx) => {
                       const deviceFinancials = c.device_financials?.[ds.id] || { income: 0, expense: 0, profit: 0 };
+                      // Find the full device status with ai_discussion_link
+                      const fullDeviceStatus = deviceStatuses.find(d => d.id === ds.id);
                       return (
                         <tr key={`${c.id}-device-${ds.id || idx}`} data-testid={`service-client-device-row-${c.id}-${ds.id || idx}`} className="bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
                           <td className="px-3 py-2 pl-10 text-gray-400 text-sm"></td>
@@ -250,6 +272,21 @@ export function ClientList({
                           </td>
                           <td className="px-3 py-2 text-gray-500 text-sm"></td>
                           <td className="px-3 py-2 text-gray-400 font-medium text-white" data-testid={`service-device-model-${ds.id || idx}`}>{ds.model}</td>
+                          <td className="px-3 py-2 text-left max-w-xs" data-testid={`service-device-ai-link-${ds.id || idx}`}>
+                            {fullDeviceStatus?.ai_discussion_link ? (
+                              <a
+                                href={fullDeviceStatus.ai_discussion_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-400 hover:text-blue-300 underline truncate block max-w-xs"
+                                title={fullDeviceStatus.ai_discussion_link}
+                              >
+                                🤖 Discuție AI
+                              </a>
+                            ) : (
+                              <span className="text-gray-500">—</span>
+                            )}
+                          </td>
                           <td className="px-3 py-2 text-right text-green-400" data-testid={`service-device-income-${ds.id || idx}`}>{formatMoney(deviceFinancials.income)}</td>
                           <td className="px-3 py-2 text-right text-red-400" data-testid={`service-device-expense-${ds.id || idx}`}>{formatMoney(deviceFinancials.expense)}</td>
                           <td className="px-3 py-2 text-right font-bold" style={{ color: deviceFinancials.profit >= 0 ? "#3fb950" : "#f85149" }} data-testid={`service-device-profit-${ds.id || idx}`}>

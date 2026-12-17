@@ -16,7 +16,7 @@ export async function listClients(filters: ClientFilters = {}): Promise<ClientLi
     .select(`
       *,
       status:service_statuses(name, color),
-      devices:service_devices(id, model, status_id, status:service_statuses(name, color)),
+      devices:service_devices(id, model, status_id, ai_discussion_link, status:service_statuses(name, color)),
       photos:service_photos(id),
       transactions:service_transactions(type_id, amount, device_id, type:service_transaction_types(name), device:service_devices(id, model))
     `)
