@@ -24,6 +24,7 @@ const DEVICE_FIELDS = [
   { name: "mfg_yr", label: "An fabricație", type: "text", required: false, placeholder: "ex: 2023", colSpan: 1 },
   { name: "service_tag", label: "Service Tag", type: "text", required: false, placeholder: "ex: ABC123", colSpan: 1 },
   { name: "express_service_code", label: "Express Service Code", type: "text", required: false, placeholder: "ex: 123456789", colSpan: 1 },
+  { name: "ai_discussion_link", label: "Link discuție AI", type: "url", required: false, placeholder: "ex: https://chatgpt.com/share/...", colSpan: 2 },
   { name: "notes", label: "Note", type: "textarea", required: false, placeholder: "Notițe despre dispozitiv...", colSpan: 2 },
 ] as const;
 
@@ -94,7 +95,7 @@ export function DeviceForm({
             ) : (
               <input
                 name={field.name}
-                type="text"
+                type={field.type === "url" ? "url" : "text"}
                 defaultValue={formData[field.name as keyof typeof formData] as string || ""}
                 onChange={handleChange}
                 required={field.required}

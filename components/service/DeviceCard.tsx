@@ -199,6 +199,7 @@ export function DeviceCard({
               mfg_yr: device.mfg_yr,
               service_tag: device.service_tag,
               express_service_code: device.express_service_code,
+              ai_discussion_link: device.ai_discussion_link,
               notes: device.notes,
               status_id: device.status_id,
             }}
@@ -238,6 +239,20 @@ export function DeviceCard({
                 <div className="flex gap-2">
                   <span className="text-gray-500 w-32">Express Code:</span>
                   <span className="text-gray-300 font-mono">{device.express_service_code}</span>
+                </div>
+              )}
+              {device.ai_discussion_link && (
+                <div className="md:col-span-2">
+                  <span className="text-gray-500">Link AI:</span>
+                  <a
+                    href={device.ai_discussion_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-400 hover:text-blue-300 underline mt-1 inline-block truncate max-w-full"
+                    title={device.ai_discussion_link}
+                  >
+                    {device.ai_discussion_link}
+                  </a>
                 </div>
               )}
               {device.notes && (
