@@ -409,7 +409,7 @@ export interface ClientListItem extends ServiceClientBase {
   total_expense: number;
   profit: number;
   // Device statuses pentru afișare în tabel
-  device_statuses?: Array<{ id: string; model: string; status_id: string | null; status_name: string | null; status_color: string | null }>;
+  device_statuses?: Array<{ id: string; model: string; status_id: string | null; status_name: string | null; status_color: string | null; ai_discussion_link: string }>;
   // Device financials pentru expanded rows
   device_financials?: Record<string, { income: number; expense: number; profit: number }>;
 }
