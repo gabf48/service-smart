@@ -31,6 +31,9 @@ export * from './transaction';
 // History logging
 export * from './history';
 
+// Application tracking (CV / Job Applications)
+export * from './application';
+
 // Utilities
 export * from './utils';
 
@@ -64,4 +67,17 @@ export type {
   ClientFilters,
   ComponentTypeKey,
   AnyComponentData,
+  // Application types
+  ServiceApplicationStage,
+  ServiceApplicationSource,
+  ServiceApplicationCompany,
+  ServiceClientApplication,
+  ServiceApplicationHistory,
+  ServiceApplicationDocument,
+  CreateApplicationCompanyInput,
+  UpdateApplicationCompanyInput,
+  CreateClientApplicationInput,
+  UpdateClientApplicationInput,
+  CreateApplicationHistoryInput,
+  CreateApplicationDocumentInput,
 } from './types';

@@ -1,6 +1,6 @@
 "use client";
 
-export type SectionKey = "personal" | "devices" | "photos" | "offers" | "financial" | "history";
+export type SectionKey = "personal" | "devices" | "photos" | "offers" | "financial" | "history" | "applications";
 
 const SECTIONS: { key: SectionKey; label: string; icon: string }[] = [
   { key: "personal", label: "Date personale", icon: "👤" },
@@ -9,6 +9,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: string }[] = [
   { key: "offers", label: "Piese/Oferte", icon: "🔩" },
   { key: "financial", label: "Financiar", icon: "💰" },
   { key: "history", label: "Istoric", icon: "🕘" },
+  { key: "applications", label: "Aplicări", icon: "💼" },
 ];
 
 interface ClientDetailTabsProps {
