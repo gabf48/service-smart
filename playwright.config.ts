@@ -19,7 +19,8 @@ export default defineConfig({
 
   retries: isCI ? 1 : 0,
 
-  workers: isCI ? 1 : undefined,
+  // Use 4 workers on CI for parallel execution, auto (CPU-based) locally
+  workers: isCI ? 4 : undefined,
 
   reporter: isCI
     ? [["github"], ["html", { open: "never" }]]
