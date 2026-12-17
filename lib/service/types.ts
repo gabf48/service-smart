@@ -96,6 +96,7 @@ export interface ServiceDevice {
   express_service_code: string;
   serial_number: string;
   notes: string;
+  ai_discussion_link: string;
   status_id: string | null;
   created_at: string;
   // Computed
@@ -335,6 +336,7 @@ export interface CreateDeviceInput {
   service_tag?: string;
   express_service_code?: string;
   notes?: string;
+  ai_discussion_link?: string;
   status_id?: string;
 }
 
@@ -346,6 +348,7 @@ export interface UpdateDeviceInput {
   service_tag?: string;
   express_service_code?: string;
   notes?: string;
+  ai_discussion_link?: string;
   status_id?: string | null;
 }
 
