@@ -32,6 +32,11 @@ jobs:
     name: Run Tests (${{ github.event.inputs.suite }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      # Shard tests across 4 parallel jobs for faster execution
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout code
@@ -66,14 +71,38 @@ jobs:
             echo "PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY=${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_STAGING }}" >> $GITHUB_ENV
           fi
 
-      - name: Run tests
+      - name: Run auth setup (only on shard 1)
+        if: matrix.shard == 1
+        run: npx playwright test --project=setup-admin --project=setup-user
+        env:
+          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
+          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
+          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
+          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
+          PLAYWRIGHT_SUPABASE_URL: ${{ env.PLAYWRIGHT_SUPABASE_URL }}
+          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ env.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY }}
+          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
+
+      - name: Wait for auth setup (shards 2-4)
+        if: matrix.shard != 1
+        run: |
+          for i in {1..30}; do
+            if [ -f tests/e2e/.auth/admin.json ] && [ -f tests/e2e/.auth/user.json ]; then
+              echo "Auth files ready"
+              exit 0
+            fi
+            echo "Waiting for auth setup... ($i/30)"
+            sleep 2
+          done
+          echo "Auth setup timed out"
+          exit 1
+
+      - name: Run tests (sharded)
         run: |
           if [ "${{ github.event.inputs.suite }}" = "all" ]; then
-            npx playwright test
+            npx playwright test --shard=${{ matrix.shard }}/4
           else
-            # Run auth setup first (setup projects don't have tags, so grep would skip them)
-            npx playwright test --project=setup-admin --project=setup-user
-            npx playwright test --grep "@${{ github.event.inputs.suite }}"
+            npx playwright test --grep "@${{ github.event.inputs.suite }}" --shard=${{ matrix.shard }}/4
           fi
         env:
           PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
@@ -88,7 +117,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ github.event.inputs.target }}-${{ github.event.inputs.suite }}
+          name: playwright-report-${{ github.event.inputs.target }}-${{ github.event.inputs.suite }}-shard${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
 
@@ -96,6 +125,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-test-results-${{ github.event.inputs.target }}-${{ github.event.inputs.suite }}
+          name: playwright-test-results-${{ github.event.inputs.target }}-${{ github.event.inputs.suite }}-shard${{ matrix.shard }}
           path: test-results
           retention-days: 7
