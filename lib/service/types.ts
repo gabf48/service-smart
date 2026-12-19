@@ -469,21 +469,6 @@ export interface ClientSortOption {
 // UTILITY TYPES
 // ============================================================================
 
-export type ServiceTableName =
-  | 'service_statuses'
-  | 'service_part_statuses'
-  | 'service_transaction_types'
-  | 'service_transaction_categories'
-  | 'service_component_types'
-  | 'service_clients'
-  | 'service_devices'
-  | 'service_photos'
-  | 'service_device_components'
-  | 'service_client_history'
-  | 'service_offers'
-  | 'service_transactions'
-  | 'service_schema_meta';
-
 // Helper pentru a extrage tipul din component_data
 export type ComponentDataForType<T extends ComponentTypeKey> = ComponentDataMap[T];
 
@@ -597,3 +582,210 @@ export const COMPONENT_FIELD_SPECS: Record<ComponentTypeKey, ComponentFieldSpec[
     { key: 'notes', label: 'Note', placeholder: 'orice alte detalii...', type: 'text' },
   ],
 };
+
+// ============================================================================
+// CLIENT APPLICATIONS (CV / Job Applications Tracking)
+// ============================================================================
+
+export interface ServiceApplicationStage {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  text_color: string;
+  sort_order: number;
+  is_final: boolean;
+  is_positive: boolean;
+  created_at: string;
+}
+
+export interface ServiceApplicationSource {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ServiceApplicationCompany {
+  id: string;
+  name: string;
+  website: string;
+  industry: string;
+  size: string;
+  location: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ServiceClientApplication {
+  id: string;
+  client_id: string;
+  company_id: string;
+  position_title: string;
+  source_id: string | null;
+  stage_id: string;
+  applied_date: string;
+  deadline_date: string | null;
+  salary_expectation_min: number | null;
+  salary_expectation_max: number | null;
+  salary_offered: number | null;
+  salary_currency: string;
+  salary_period: string;
+  contract_type: string;
+  work_mode: string;
+  contact_person: string;
+  contact_email: string;
+  contact_phone: string;
+  job_url: string;
+  job_description: string;
+  notes: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  // Joined data
+  company?: ServiceApplicationCompany;
+  stage?: ServiceApplicationStage;
+  source?: ServiceApplicationSource;
+  history?: ServiceApplicationHistory[];
+  documents?: ServiceApplicationDocument[];
+}
+
+export interface ServiceApplicationHistory {
+  id: string;
+  application_id: string;
+  from_stage_id: string | null;
+  to_stage_id: string;
+  changed_by: string | null;
+  change_reason: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  // Joined
+  from_stage?: ServiceApplicationStage;
+  to_stage?: ServiceApplicationStage;
+}
+
+export interface ServiceApplicationDocument {
+  id: string;
+  application_id: string;
+  file_name: string;
+  storage_path: string;
+  file_size: number | null;
+  mime_type: string | null;
+  document_type: string;
+  uploaded_at: string;
+}
+
+export interface ApplicationStats {
+  total: number;
+  active: number;
+  byStage: Record<string, number>;
+  bySource: Record<string, number>;
+  responseRate: number;
+  avgDaysToResponse: number | null;
+}
+
+// Form input types
+export interface CreateApplicationCompanyInput {
+  name: string;
+  website?: string;
+  industry?: string;
+  size?: string;
+  location?: string;
+  notes?: string;
+}
+
+export interface UpdateApplicationCompanyInput {
+  name?: string;
+  website?: string;
+  industry?: string;
+  size?: string;
+  location?: string;
+  notes?: string;
+}
+
+export interface CreateClientApplicationInput {
+  client_id: string;
+  company_id: string;
+  position_title: string;
+  source_id?: string;
+  stage_id?: string; // defaults to 'Aplicat'
+  applied_date?: string; // defaults to today
+  deadline_date?: string;
+  salary_expectation_min?: number;
+  salary_expectation_max?: number;
+  salary_currency?: string;
+  salary_period?: string;
+  contract_type?: string;
+  work_mode?: string;
+  contact_person?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  job_url?: string;
+  job_description?: string;
+  notes?: string;
+}
+
+export interface UpdateClientApplicationInput {
+  company_id?: string;
+  position_title?: string;
+  source_id?: string | null;
+  stage_id?: string;
+  applied_date?: string;
+  deadline_date?: string | null;
+  salary_expectation_min?: number | null;
+  salary_expectation_max?: number | null;
+  salary_offered?: number | null;
+  salary_currency?: string;
+  salary_period?: string;
+  contract_type?: string;
+  work_mode?: string;
+  contact_person?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  job_url?: string;
+  job_description?: string;
+  notes?: string;
+  is_active?: boolean;
+}
+
+export interface CreateApplicationHistoryInput {
+  application_id: string;
+  to_stage_id: string;
+  from_stage_id?: string | null;
+  change_reason?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface CreateApplicationDocumentInput {
+  application_id: string;
+  file_name: string;
+  storage_path: string;
+  file_size?: number;
+  mime_type?: string;
+  document_type?: string; // 'cv', 'cover_letter', 'portfolio', 'certificate', 'other'
+}
+
+// Extend ServiceTableName
+export type ServiceTableName =
+  | 'service_statuses'
+  | 'service_part_statuses'
+  | 'service_transaction_types'
+  | 'service_transaction_categories'
+  | 'service_component_types'
+  | 'service_clients'
+  | 'service_devices'
+  | 'service_photos'
+  | 'service_device_components'
+  | 'service_client_history'
+  | 'service_offers'
+  | 'service_transactions'
+  | 'service_schema_meta'
+  | 'service_application_stages'
+  | 'service_application_sources'
+  | 'service_application_companies'
+  | 'service_client_applications'
+  | 'service_application_history'
+  | 'service_application_documents';

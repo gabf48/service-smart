@@ -6,12 +6,13 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
-type AdminMenuKey = "service" | "cauta-componente" | "admin-users";
+type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications";
 
 const ADMIN_MENU_OPTIONS: { key: AdminMenuKey; label: string; icon: string }[] = [
   { key: "service", label: "Service", icon: "🔧" },
   { key: "cauta-componente", label: "Caută componente", icon: "🔍" },
   { key: "admin-users", label: "User Management", icon: "👥" },
+  { key: "applications", label: "Aplicații Job", icon: "💼" },
 ];
 
 function AdminUsersPageContent() {

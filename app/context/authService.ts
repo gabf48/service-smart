@@ -6,6 +6,7 @@ export interface AdminMenuAccess {
   service?: boolean;
   "cauta-componente"?: boolean;
   "admin-users"?: boolean;
+  applications?: boolean;
 }
 
 export async function getUserRole(userId: string): Promise<"admin" | "user"> {
@@ -34,6 +35,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
       service: true,
       "cauta-componente": true,
       "admin-users": true,
+      applications: true,
     };
   }
 
@@ -51,7 +53,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
   // Handle mixed object format (e.g., {0: "service", 1: "cauta-componente", 2: "admin-users", service: true, ...})
   // Extract only valid keys, ignore numeric indices
   if (access && typeof access === "object") {
-    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users"];
+    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users", "applications"];
     const obj: AdminMenuAccess = {};
     for (const key of validKeys) {
       if (access[key] === true) {
@@ -78,5 +80,16 @@ export function onAuthChange(callback: (user: any) => void) {
 }
 
 export async function signOut() {
-  await supabase.auth.signOut();
+  // Scope "local" clears only THIS device's session.
+  // The default ("global") revokes every refresh token of the account
+  // server-side, logging the user out on all devices at once — and it also
+  // kills the shared E2E storageState sessions (tests/e2e/.auth/*.json).
+  //
+  // The server route clears the HttpOnly cookie chunk that the browser JS
+  // cannot delete; without it the middleware would refresh the session back.
+  try {
+    await fetch("/api/auth/signout", { method: "POST" });
+  } finally {
+    await supabase.auth.signOut({ scope: "local" });
+  }
 }

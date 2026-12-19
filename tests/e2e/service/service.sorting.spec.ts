@@ -99,7 +99,7 @@ test.describe.serial("Service - Table Sorting", () => {
   test("@service sorting by Încasat (numeric)", async ({ page }) => {
     await clickSortHeader(page, "Încasat"); // First click on different column = asc
 
-    const incomes = await getColumnValues(page, 4);
+    const incomes = await getColumnValues(page, 5);
     const parseMoney = (val: string) => parseFloat(val.replace(/[^\d,-]/g, "").replace(",", ".")) || 0;
     const numericIncomes = incomes.map(parseMoney);
     // Check sorted order (allowing for duplicate values)
@@ -110,7 +110,7 @@ test.describe.serial("Service - Table Sorting", () => {
   test("@service sorting by Cheltuit (numeric)", async ({ page }) => {
     await clickSortHeader(page, "Cheltuit"); // First click on different column = asc
 
-    const expenses = await getColumnValues(page, 5);
+    const expenses = await getColumnValues(page, 6);
     const parseMoney = (val: string) => parseFloat(val.replace(/[^\d,-]/g, "").replace(",", ".")) || 0;
     const numericExpenses = expenses.map(parseMoney);
     const isSorted = numericExpenses.every((val, i, arr) => i === 0 || val >= arr[i-1]);
@@ -120,7 +120,7 @@ test.describe.serial("Service - Table Sorting", () => {
   test("@service sorting by Profit (numeric)", async ({ page }) => {
     await clickSortHeader(page, "Profit"); // First click on different column = asc
 
-    const profits = await getColumnValues(page, 6);
+    const profits = await getColumnValues(page, 7);
     const parseMoney = (val: string) => parseFloat(val.replace(/[^\d,-]/g, "").replace(",", ".")) || 0;
     const numericProfits = profits.map(parseMoney);
     const isSorted = numericProfits.every((val, i, arr) => i === 0 || val >= arr[i-1]);
@@ -130,7 +130,7 @@ test.describe.serial("Service - Table Sorting", () => {
   test("@service sorting by Creat (date)", async ({ page }) => {
     await clickSortHeader(page, "Creat"); // First click on different column = asc
 
-    const dates = await getColumnValues(page, 7);
+    const dates = await getColumnValues(page, 8);
     const timestamps = dates.map(d => new Date(d).getTime());
     const isSorted = timestamps.every((val, i, arr) => i === 0 || val >= arr[i-1]);
     expect(isSorted).toBe(true);
@@ -139,7 +139,7 @@ test.describe.serial("Service - Table Sorting", () => {
   test("@service sorting by Actualizat (date)", async ({ page }) => {
     await clickSortHeader(page, "Actualizat"); // First click on same column (default) = toggles to asc
 
-    const dates = await getColumnValues(page, 8);
+    const dates = await getColumnValues(page, 9);
     const timestamps = dates.map(d => new Date(d).getTime());
     const isSorted = timestamps.every((val, i, arr) => i === 0 || val >= arr[i-1]);
     expect(isSorted).toBe(true);

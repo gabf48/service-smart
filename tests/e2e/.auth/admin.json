@@ -2,10 +2,10 @@
   "cookies": [
     {
       "name": "sb-mccnpqfxzxbshsozebzu-auth-token",
-      "value": "base64-eyJhY2Nlc3NfdG9rZW4iOiJleUpoYkdjaU9pSkZVekkxTmlJc0ltdHBaQ0k2SWpoaU4yTmpNR1F3TFdJeVpEVXRORGxqWmkwNFpEZGlMVGt6TURWbFlqa3lZbVJqTUNJc0luUjVjQ0k2SWtwWFZDSjkuZXlKcGMzTWlPaUpvZEhSd2N6b3ZMMjFqWTI1d2NXWjRlbmhpYzJoemIzcGxZbnAxTG5OMWNHRmlZWE5sTG1OdkwyRjFkR2d2ZGpFaUxDSnpkV0lpT2lJNVpqZGhaamxqTmkxa1ltWmtMVFJsT0RRdFltTTVZaTA0T0dRNU5HTTRNekZpTVRRaUxDSmhkV1FpT2lKaGRYUm9aVzUwYVdOaGRHVmtJaXdpWlhod0lqb3hOemszTWpreE1EZ3lMQ0pwWVhRaU9qRTNPVGN5T0RjME9ESXNJbVZ0WVdsc0lqb2lkR1Z6ZEM1aFpHMXBia0J6WlhKMmFXTmxMWE50WVhKMExuSnZJaXdpY0dodmJtVWlPaUlpTENKaGNIQmZiV1YwWVdSaGRHRWlPbnNpY0hKdmRtbGtaWElpT2lKbGJXRnBiQ0lzSW5CeWIzWnBaR1Z5Y3lJNld5SmxiV0ZwYkNKZGZTd2lkWE5sY2w5dFpYUmhaR0YwWVNJNmV5SmxiV0ZwYkY5MlpYSnBabWxsWkNJNmRISjFaWDBzSW5KdmJHVWlPaUpoZFhSb1pXNTBhV05oZEdWa0lpd2lZV0ZzSWpvaVlXRnNNU0lzSW1GdGNpSTZXM3NpYldWMGFHOWtJam9pY0dGemMzZHZjbVFpTENKMGFXMWxjM1JoYlhBaU9qRTNPVGN5T0RjME9ESjlYU3dpYzJWemMybHZibDlwWkNJNklqazVZelJqTldNd0xXSTFOamt0TkRCa015MWlZemRoTFdFNU1UVXdZakE1WkRFNU5DSXNJbWx6WDJGdWIyNTViVzkxY3lJNlptRnNjMlY5LnMzc2VtZzJsR0kwSkhKdDJzZUo2U0d2YVJxeUE4Ymx0S0hNUmlRN1A3a0JSRWtzUTNEa3dQVFRlMGFDUEpENzVPQ1h1SW1TZlduSDBab2k5Y1N6NlhBIiwidG9rZW5fdHlwZSI6ImJlYXJlciIsImV4cGlyZXNfaW4iOjM2MDAsImV4cGlyZXNfYXQiOjE3OTcyOTEwODIsInJlZnJlc2hfdG9rZW4iOiJhc20yY2VlejVhYmkiLCJ1c2VyIjp7ImlkIjoiOWY3YWY5YzYtZGJmZC00ZTg0LWJjOWItODhkOTRjODMxYjE0IiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiZW1haWwiOiJ0ZXN0LmFkbWluQHNlcnZpY2Utc21hcnQucm8iLCJlbWFpbF9jb25maXJtZWRfYXQiOiIyMDI2LTEyLTEwVDIwOjU5OjIyLjk2MDg4NFoiLCJwaG9uZSI6IiIsImNvbmZpcm1lZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTYwODg0WiIsImxhc3Rfc2lnbl9pbl9hdCI6IjIwMjYtMTItMTRUMjI6MzE6MjIuODYzNjc1MjczWiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6ImVtYWlsIiwicHJvdmlkZXJzIjpbImVtYWlsIl19LCJ1c2VyX21ldGFkYXRhIjp7ImVtYWlsX3ZlcmlmaWVkIjp0cnVlfSwiaWRlbnRpdGllcyI6W3siaWRlbnRpdHlfaWQiOiIzYTE4MmQxNS04ZDI0LTQ1NjgtODRhZS0xNzU0N2EwMDg2NTEiLCJpZCI6IjlmN2FmOWM2LWRiZmQtNGU4NC1iYzliLTg4ZDk0YzgzMWIxNCIsInVzZXJfaWQiOiI5ZjdhZjljNi1kYmZkLTRlODQtYmM5Yi04OGQ5NGM4MzFiMTQiLCJpZGVudGl0eV9kYXRhIjp7ImVtYWlsIjoidGVzdC5hZG1pbkBzZXJ2aWNlLXNtYXJ0LnJvIiwiZW1haWxfdmVyaWZpZWQiOmZhbHNlLCJwaG9uZV92ZXJpZmllZCI6ZmFsc2UsInN1YiI6IjlmN2FmOWM2LWRiZmQtNGU4NC1iYzliLTg4ZDk0YzgzMWIxNCJ9LCJwcm92aWRlciI6ImVtYWlsIiwibGFzdF9zaWduX2luX2F0IjoiMjAyNi0xMi0xMFQyMDo1OToyMi45NDY4ODVaIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTQ2OTQyWiIsInVwZGF0ZWRfYXQiOiIyMDI2LTEyLTEwVDIwOjU5OjIyLjk0Njk0MloiLCJlbWFpbCI6InRlc3QuYWRtaW5Ac2VydmljZS1zbWFydC5ybyJ9XSwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTA2ODE1WiIsInVwZGF0ZWRfYXQiOiIyMDI2LTEyLTE0VDIyOjMxOjIyLjg3MjkyNloiLCJpc19hbm9ueW1vdXMiOmZhbHNlfSwid2Vha19wYXNzd29yZCI6bnVsbH0",
+      "value": "base64-eyJhY2Nlc3NfdG9rZW4iOiJleUpoYkdjaU9pSkZVekkxTmlJc0ltdHBaQ0k2SWpoaU4yTmpNR1F3TFdJeVpEVXRORGxqWmkwNFpEZGlMVGt6TURWbFlqa3lZbVJqTUNJc0luUjVjQ0k2SWtwWFZDSjkuZXlKcGMzTWlPaUpvZEhSd2N6b3ZMMjFqWTI1d2NXWjRlbmhpYzJoemIzcGxZbnAxTG5OMWNHRmlZWE5sTG1OdkwyRjFkR2d2ZGpFaUxDSnpkV0lpT2lJNVpqZGhaamxqTmkxa1ltWmtMVFJsT0RRdFltTTVZaTA0T0dRNU5HTTRNekZpTVRRaUxDSmhkV1FpT2lKaGRYUm9aVzUwYVdOaGRHVmtJaXdpWlhod0lqb3hOemszTmpNeE5UY3hMQ0pwWVhRaU9qRTNPVGMyTWpjNU56RXNJbVZ0WVdsc0lqb2lkR1Z6ZEM1aFpHMXBia0J6WlhKMmFXTmxMWE50WVhKMExuSnZJaXdpY0dodmJtVWlPaUlpTENKaGNIQmZiV1YwWVdSaGRHRWlPbnNpY0hKdmRtbGtaWElpT2lKbGJXRnBiQ0lzSW5CeWIzWnBaR1Z5Y3lJNld5SmxiV0ZwYkNKZGZTd2lkWE5sY2w5dFpYUmhaR0YwWVNJNmV5SmxiV0ZwYkY5MlpYSnBabWxsWkNJNmRISjFaWDBzSW5KdmJHVWlPaUpoZFhSb1pXNTBhV05oZEdWa0lpd2lZV0ZzSWpvaVlXRnNNU0lzSW1GdGNpSTZXM3NpYldWMGFHOWtJam9pY0dGemMzZHZjbVFpTENKMGFXMWxjM1JoYlhBaU9qRTNPVGMyTWpjNU56RjlYU3dpYzJWemMybHZibDlwWkNJNklqRTNNbVkxWkdOakxURTJOak10TkRrMk1TMWhOR00zTFROa1pHSTJOamMwWlRKaE55SXNJbWx6WDJGdWIyNTViVzkxY3lJNlptRnNjMlY5LjhtektjOVhxaE9oRmhfTmlNQ1lSeEh3WVlUbDBjQ2lKQXNkdnR3TE15N0NKeXdlQ3JzMTE2X19hOG5rcTN0T2ZCY1JfYXpkSkw0cG9IaThnQTZfdTJBIiwidG9rZW5fdHlwZSI6ImJlYXJlciIsImV4cGlyZXNfaW4iOjM2MDAsImV4cGlyZXNfYXQiOjE3OTc2MzE1NzEsInJlZnJlc2hfdG9rZW4iOiJsc21wNHFxcjdrd2siLCJ1c2VyIjp7ImlkIjoiOWY3YWY5YzYtZGJmZC00ZTg0LWJjOWItODhkOTRjODMxYjE0IiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiZW1haWwiOiJ0ZXN0LmFkbWluQHNlcnZpY2Utc21hcnQucm8iLCJlbWFpbF9jb25maXJtZWRfYXQiOiIyMDI2LTEyLTEwVDIwOjU5OjIyLjk2MDg4NFoiLCJwaG9uZSI6IiIsImNvbmZpcm1lZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTYwODg0WiIsImxhc3Rfc2lnbl9pbl9hdCI6IjIwMjYtMTItMThUMjE6MDY6MTEuMjUwNzYxMTg4WiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6ImVtYWlsIiwicHJvdmlkZXJzIjpbImVtYWlsIl19LCJ1c2VyX21ldGFkYXRhIjp7ImVtYWlsX3ZlcmlmaWVkIjp0cnVlfSwiaWRlbnRpdGllcyI6W3siaWRlbnRpdHlfaWQiOiIzYTE4MmQxNS04ZDI0LTQ1NjgtODRhZS0xNzU0N2EwMDg2NTEiLCJpZCI6IjlmN2FmOWM2LWRiZmQtNGU4NC1iYzliLTg4ZDk0YzgzMWIxNCIsInVzZXJfaWQiOiI5ZjdhZjljNi1kYmZkLTRlODQtYmM5Yi04OGQ5NGM4MzFiMTQiLCJpZGVudGl0eV9kYXRhIjp7ImVtYWlsIjoidGVzdC5hZG1pbkBzZXJ2aWNlLXNtYXJ0LnJvIiwiZW1haWxfdmVyaWZpZWQiOmZhbHNlLCJwaG9uZV92ZXJpZmllZCI6ZmFsc2UsInN1YiI6IjlmN2FmOWM2LWRiZmQtNGU4NC1iYzliLTg4ZDk0YzgzMWIxNCJ9LCJwcm92aWRlciI6ImVtYWlsIiwibGFzdF9zaWduX2luX2F0IjoiMjAyNi0xMi0xMFQyMDo1OToyMi45NDY4ODVaIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTQ2OTQyWiIsInVwZGF0ZWRfYXQiOiIyMDI2LTEyLTEwVDIwOjU5OjIyLjk0Njk0MloiLCJlbWFpbCI6InRlc3QuYWRtaW5Ac2VydmljZS1zbWFydC5ybyJ9XSwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMTBUMjA6NTk6MjIuOTA2ODE1WiIsInVwZGF0ZWRfYXQiOiIyMDI2LTEyLTE4VDIxOjA2OjExLjMxMTA0N1oiLCJpc19hbm9ueW1vdXMiOmZhbHNlfSwid2Vha19wYXNzd29yZCI6bnVsbH0",
       "domain": "127.0.0.1",
       "path": "/",
-      "expires": 1831847482.908589,
+      "expires": 1832187971.39697,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -17,13 +17,31 @@
       "localStorage": [
         {
           "name": "cookie-consent",
-          "value": "{\"necessary\":true,\"preferences\":true,\"analytics\":true,\"marketing\":true,\"timestamp\":1797287481824,\"version\":\"1.0\"}"
+          "value": "{\"necessary\":true,\"preferences\":true,\"analytics\":true,\"marketing\":true,\"timestamp\":1797627967184,\"version\":\"1.0\"}"
         },
         {
           "name": "cookie-consent",
-          "value": "{\"necessary\":true,\"preferences\":true,\"analytics\":true,\"marketing\":true,\"timestamp\":1797287481824,\"version\":\"1.0\"}"
+          "value": "{\"necessary\":true,\"preferences\":true,\"analytics\":true,\"marketing\":true,\"timestamp\":1797627967184,\"version\":\"1.0\"}"
         }
       ]
     }
-  ]
+  ],
+  "supabaseSession": {
+    "access_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjhiN2NjMGQwLWIyZDUtNDljZi04ZDdiLTkzMDVlYjkyYmRjMCIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL21jY25wcWZ4enhic2hzb3plYnp1LnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiI5ZjdhZjljNi1kYmZkLTRlODQtYmM5Yi04OGQ5NGM4MzFiMTQiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk3NjMxNTcxLCJpYXQiOjE3OTc2Mjc5NzEsImVtYWlsIjoidGVzdC5hZG1pbkBzZXJ2aWNlLXNtYXJ0LnJvIiwicGhvbmUiOiIiLCJhcHBfbWV0YWRhdGEiOnsicHJvdmlkZXIiOiJlbWFpbCIsInByb3ZpZGVycyI6WyJlbWFpbCJdfSwidXNlcl9tZXRhZGF0YSI6eyJlbWFpbF92ZXJpZmllZCI6dHJ1ZX0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoicGFzc3dvcmQiLCJ0aW1lc3RhbXAiOjE3OTc2Mjc5NzF9XSwic2Vzc2lvbl9pZCI6IjE3MmY1ZGNjLTE2NjMtNDk2MS1hNGM3LTNkZGI2Njc0ZTJhNyIsImlzX2Fub255bW91cyI6ZmFsc2V9.8mzKc9XqhOhFh_NiMCYRxHwYYTl0cCiJAsdvtwLMy7CJyweCrs116__a8nkq3tOfBcR_azdJL4poHi8gA6_u2A",
+    "refresh_token": "lsmp4qqr7kwk",
+    "expires_at": 1797631571,
+    "user": {
+      "id": "9f7af9c6-dbfd-4e84-bc9b-88d94c831b14",
+      "email": "test.admin@service-smart.ro",
+      "user_metadata": {
+        "email_verified": true
+      },
+      "app_metadata": {
+        "provider": "email",
+        "providers": [
+          "email"
+        ]
+      }
+    }
+  }
 }

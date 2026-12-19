@@ -7,7 +7,7 @@ import { LogoutButton } from "./LogoutButton";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users";
+  key: "service" | "cauta-componente" | "admin-users" | "applications";
   label: string;
   href: string;
   icon: string;
@@ -17,6 +17,7 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "service", label: "Service", href: "/service", icon: "🔧" },
   { key: "cauta-componente", label: "Caută componente", href: "/cauta-componente", icon: "🔍" },
   { key: "admin-users", label: "User Management", href: "/admin/users", icon: "👥" },
+  { key: "applications", label: "Aplicații Job", href: "/applications", icon: "💼" },
 ];
 
 export function DesktopNav({
@@ -72,6 +73,7 @@ export function DesktopNav({
               <Link
                 key={item.key}
                 href={item.href}
+                data-testid={`${item.key}-nav-link`}
                 className="flex items-center gap-2 px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white"
               >
                 <span>{item.icon}</span>
