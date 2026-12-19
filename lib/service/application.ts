@@ -122,6 +122,14 @@ export async function updateApplicationCompany(companyId: string, input: UpdateA
   if (error) throw new Error(error.message);
 }
 
+export async function deleteApplicationCompany(companyId: string): Promise<void> {
+  const { error } = await serviceSupabase
+    .from('service_application_companies')
+    .delete()
+    .eq('id', companyId);
+  if (error) throw new Error(error.message);
+}
+
 export async function getOrCreateCompany(name: string): Promise<string> {
   // Try to find existing
   const { data: existing } = await serviceSupabase

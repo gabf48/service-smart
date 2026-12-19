@@ -14,12 +14,18 @@ import {
   deleteClientApplication,
   setApplicationStage,
   getApplicationWithDetails,
+  createApplicationCompany,
+  updateApplicationCompany,
+  deleteApplicationCompany,
 } from "@/lib/service/application";
 import { listClients } from "@/lib/service/client";
 import { ServiceApplicationForm } from "@/components/service/ServiceApplicationForm";
 import { ServiceApplicationHistory } from "@/components/service/ServiceApplicationHistory";
 import { ServiceApplicationStats } from "@/components/service/ServiceApplicationStats";
 import { ServiceApplicationDocumentManager } from "@/components/service/ServiceApplicationDocumentManager";
+import { CompanyForm } from "@/components/service/CompanyForm";
+import { DeleteConfirmModal } from "@/components/service/DeleteConfirmModal";
+import { salaryConversionsLine, SALARY_PERIOD_LABELS } from "@/lib/service/salary";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 interface ClientOption {
@@ -40,7 +46,7 @@ function AdminApplicationsPageContent() {
   // Filters
   const [filterStage, setFilterStage] = useState<string>("all");
   const [filterSource, setFilterSource] = useState<string>("all");
-  const [filterClient, setFilterClient] = useState<string>("all");
+  const [filterCompany, setFilterCompany] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Modals
@@ -53,6 +59,10 @@ function AdminApplicationsPageContent() {
   const [documentsAppId, setDocumentsAppId] = useState<string | null>(null);
   const [documentsClientId, setDocumentsClientId] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(true);
+
+  // Companies tab state
+  const [showCompanyForm, setShowCompanyForm] = useState(false);
+  const [editingCompany, setEditingCompany] = useState<ServiceApplicationCompany | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -119,8 +129,10 @@ function AdminApplicationsPageContent() {
     }
   };
 
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: "application" | "company"; id: string; name: string } | null>(null);
+  const [deletingTarget, setDeletingTarget] = useState(false);
+
   const handleDeleteApplication = async (id: string) => {
-    if (!confirm("Ștergi această aplicație?")) return;
     try {
       await deleteClientApplication(id);
       setApplications(prev => prev.filter(a => a.id !== id));
@@ -128,6 +140,67 @@ function AdminApplicationsPageContent() {
     } catch (err) {
       console.error("Failed to delete application:", err);
       alert("Eroare la ștergere");
+    }
+  };
+
+  const confirmDeleteTarget = async () => {
+    if (!deleteTarget || deletingTarget) return;
+    setDeletingTarget(true);
+    try {
+      if (deleteTarget.kind === "application") {
+        await handleDeleteApplication(deleteTarget.id);
+      } else {
+        await handleDeleteCompany(deleteTarget.id);
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeletingTarget(false);
+    }
+  };
+
+  // Companies handlers
+  const handleCreateCompany = async (data: { name: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
+    try {
+      const companyId = await createApplicationCompany(data);
+      const newCompany = await listApplicationCompanies().then(comps => comps.find(c => c.id === companyId));
+      if (newCompany) {
+        setCompanies(prev => [newCompany, ...prev]);
+      }
+      setShowCompanyForm(false);
+      setEditingCompany(null);
+    } catch (err) {
+      console.error("Failed to create company:", err);
+      throw err;
+    }
+  };
+
+  const handleUpdateCompany = async (id: string, data: { name?: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
+    try {
+      await updateApplicationCompany(id, data);
+      setCompanies(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
+      setShowCompanyForm(false);
+      setEditingCompany(null);
+    } catch (err) {
+      console.error("Failed to update company:", err);
+      throw err;
+    }
+  };
+
+  const handleDeleteCompany = async (id: string) => {
+    try {
+      await deleteApplicationCompany(id);
+      setCompanies(prev => prev.filter(c => c.id !== id));
+    } catch (err) {
+      console.error("Failed to delete company:", err);
+      alert("Eroare la ștergere");
+    }
+  };
+
+  const handleSubmitCompanyForm = async (data: { name: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
+    if (editingCompany) {
+      await handleUpdateCompany(editingCompany.id, data);
+    } else {
+      await handleCreateCompany(data);
     }
   };
 
@@ -157,7 +230,9 @@ function AdminApplicationsPageContent() {
         if (updated) {
           setApplications(prev => prev.map(a => a.id === id ? updated : a));
         }
+        // Ambele stări trebuie resetate: modalul e deschis pe `showForm || editingApplication`
         setEditingApplication(null);
+        setShowForm(false);
       } else {
         const newApp = await createClientApplication(data);
         setApplications(prev => [newApp, ...prev]);
@@ -169,10 +244,21 @@ function AdminApplicationsPageContent() {
     }
   };
 
+  // Doar companiile care au cel puțin o aplicație apar în filtru
+  const companyOptions = (() => {
+    const map = new Map<string, string>();
+    for (const a of applications) {
+      if (!a.company_id) continue;
+      const name = a.company?.name || companies.find(c => c.id === a.company_id)?.name;
+      if (name) map.set(a.company_id, name);
+    }
+    return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  })();
+
   const filteredApplications = applications.filter(app => {
     if (filterStage !== "all" && app.stage_id !== filterStage) return false;
     if (filterSource !== "all" && app.source_id !== filterSource) return false;
-    if (filterClient !== "all" && app.client_id !== filterClient) return false;
+    if (filterCompany !== "all" && app.company_id !== filterCompany) return false;
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       const matchesCompany = app.company?.name?.toLowerCase().includes(query);
@@ -218,6 +304,8 @@ function AdminApplicationsPageContent() {
     return clients.find(c => c.id === clientId)?.name || "Client necunoscut";
   };
 
+  const [activeTab, setActiveTab] = useState<"applications" | "companies">("applications");
+
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       {/* Header */}
@@ -227,20 +315,61 @@ function AdminApplicationsPageContent() {
             <Briefcase className="w-7 h-7 text-blue-400" />
             Aplicații Job - Admin
           </h1>
-          <p className="text-gray-400 mt-1">Gestionează aplicațiile la job-uri pentru toți clienții</p>
+          <p className="text-gray-400 mt-1">
+            {activeTab === "applications"
+              ? "Gestionează aplicațiile la job-uri"
+              : "Gestionează companiile pentru aplicații"}
+          </p>
         </div>
-        <button
-          onClick={() => { setEditingApplication(null); setShowForm(true); }}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" /> Aplicatie nouă
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Tab Switcher */}
+          <div className="flex bg-gray-800 rounded-lg p-1">
+            <button
+              onClick={() => setActiveTab("applications")}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === "applications"
+                  ? "bg-blue-600 text-white"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Aplicații
+            </button>
+            <button
+              onClick={() => setActiveTab("companies")}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === "companies"
+                  ? "bg-blue-600 text-white"
+                : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Companii
+            </button>
+          </div>
+          {activeTab === "applications" && (
+            <button
+              onClick={() => { setEditingApplication(null); setShowForm(true); }}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> Aplicatie nouă
+            </button>
+          )}
+          {activeTab === "companies" && (
+            <button
+              onClick={() => { setEditingCompany(null); setShowCompanyForm(true); }}
+              className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> Companie nouă
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Stats */}
-      <ServiceApplicationStats stats={stats} />
+      {activeTab === "applications" && (
+        <>
+          {/* Stats */}
+          <ServiceApplicationStats stats={stats} />
 
-      {/* Filters */}
+          {/* Filters */}
       <div className="bg-gray-900/50 rounded-xl border border-gray-700 p-4 mb-6">
         <div className="flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
@@ -258,14 +387,14 @@ function AdminApplicationsPageContent() {
           </div>
 
           <div className="min-w-[180px]">
-            <label className="sr-only">Client</label>
+            <label className="sr-only">Companie</label>
             <select
-              value={filterClient}
-              onChange={e => setFilterClient(e.target.value)}
+              value={filterCompany}
+              onChange={e => setFilterCompany(e.target.value)}
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
             >
-              <option value="all">Toți clienții</option>
-              {clients.map(c => (
+              <option value="all">Toate companiile</option>
+              {companyOptions.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -300,7 +429,7 @@ function AdminApplicationsPageContent() {
           </div>
 
           <button
-            onClick={() => { setFilterStage("all"); setFilterSource("all"); setFilterClient("all"); setSearchQuery(""); }}
+            onClick={() => { setFilterStage("all"); setFilterSource("all"); setFilterCompany("all"); setSearchQuery(""); }}
             className="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white transition-colors flex items-center gap-1"
             title="Resetează filtre"
           >
@@ -327,7 +456,6 @@ function AdminApplicationsPageContent() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-700 bg-gray-900/50">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Client</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Companie</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Poziție</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Stadiu</th>
@@ -340,9 +468,6 @@ function AdminApplicationsPageContent() {
               <tbody className="divide-y divide-gray-800">
                 {filteredApplications.map(app => (
                   <tr key={app.id} className="hover:bg-gray-800/50 transition-colors cursor-pointer" onClick={() => setSelectedApplication(app)}>
-                    <td className="px-4 py-3 text-white">
-                      <div className="font-medium">{getClientName(app.client_id)}</div>
-                    </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-white truncate max-w-[200px]">{app.company?.name || "—"}</div>
                     </td>
@@ -352,7 +477,7 @@ function AdminApplicationsPageContent() {
                     <td className="px-4 py-3 text-gray-400 text-sm">{new Date(app.applied_date).toLocaleDateString("ro-RO")}</td>
                     <td className="px-4 py-3 text-gray-400 text-sm">
                       {app.salary_expectation_min || app.salary_expectation_max
-                        ? `${app.salary_expectation_min ? app.salary_expectation_min.toLocaleString() : "?"} - ${app.salary_expectation_max ? app.salary_expectation_max.toLocaleString() : "?"} RON`
+                        ? `${app.salary_expectation_min ? app.salary_expectation_min.toLocaleString("ro-RO") : "?"} - ${app.salary_expectation_max ? app.salary_expectation_max.toLocaleString("ro-RO") : "?"} ${app.salary_currency || "RON"}${SALARY_PERIOD_LABELS[app.salary_period] ? ` ${SALARY_PERIOD_LABELS[app.salary_period]}` : ""}`
                         : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -365,7 +490,7 @@ function AdminApplicationsPageContent() {
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={e => { e.stopPropagation(); handleDeleteApplication(app.id); }}
+                          onClick={e => { e.stopPropagation(); setDeleteTarget({ kind: "application", id: app.id, name: app.company?.name || app.position_title }); }}
                           className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-800 rounded transition-colors"
                           title="Șterge"
                         >
@@ -380,6 +505,105 @@ function AdminApplicationsPageContent() {
           </div>
         )}
       </div>
+        </>
+      )}
+
+      {activeTab === "companies" && (
+        <div className="space-y-6">
+          {/* Companies List */}
+          <div className="bg-gray-900/50 rounded-xl border border-gray-700 overflow-hidden">
+            {companies.length === 0 ? (
+              <div className="p-12 text-center">
+                <Building2 className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-300 mb-2">Nicio companie găsită</h3>
+                <p className="text-gray-500 mb-4">Adaugă companiile la care aplică clienții</p>
+                <button
+                  onClick={() => { setEditingCompany(null); setShowCompanyForm(true); }}
+                  className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                >
+                  Adaugă prima companie
+                </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-700 bg-gray-900/50">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Nume</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Website</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Industrie</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Locație</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Dimensiune</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Aplicații</th>
+                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">Acțiuni</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-800">
+                    {companies.map(company => {
+                      const appsCount = applications.filter(a => a.company_id === company.id).length;
+                      return (
+                        <tr key={company.id} className="hover:bg-gray-800/50 transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-white truncate max-w-[200px]">{company.name}</div>
+                          </td>
+                          <td className="px-4 py-3 text-gray-400 truncate max-w-[200px]">
+                            {company.website ? (
+                              <a href={company.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
+                                {company.website}
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-gray-400">{company.industry || "—"}</td>
+                          <td className="px-4 py-3 text-gray-400">{company.location || "—"}</td>
+                          <td className="px-4 py-3 text-gray-400">{company.size || "—"}</td>
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              appsCount > 0 ? "bg-blue-500/20 text-blue-400" : "bg-gray-700 text-gray-500"
+                            }`}>
+                              {appsCount} aplicație{appsCount !== 1 ? "i" : ""}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => { setEditingCompany(company); setShowCompanyForm(true); }}
+                                className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+                                title="Editează"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (appsCount > 0) {
+                                    alert("Nu poți șterge această companie: are aplicații asociate");
+                                    return;
+                                  }
+                                  setDeleteTarget({ kind: "company", id: company.id, name: company.name });
+                                }}
+                                disabled={appsCount > 0}
+                                className={`p-1.5 rounded transition-colors ${
+                                  appsCount > 0
+                                    ? "text-gray-500 cursor-not-allowed"
+                                    : "text-gray-400 hover:text-red-400 hover:bg-gray-800"
+                                }`}
+                                title={appsCount > 0 ? "Nu poți șterge: are aplicații asociate" : "Șterge"}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Create/Edit Application Modal */}
       {(showForm || editingApplication) && (
@@ -436,11 +660,24 @@ function AdminApplicationsPageContent() {
                 </div>
                 <div>
                   <label className="text-xs text-gray-500 uppercase tracking-wider">Salariu estimat</label>
-                  <p className="mt-1 text-white">
-                    {selectedApplication.salary_expectation_min || selectedApplication.salary_expectation_max
-                      ? `${selectedApplication.salary_expectation_min ? selectedApplication.salary_expectation_min.toLocaleString() : "?"} - ${selectedApplication.salary_expectation_max ? selectedApplication.salary_expectation_max.toLocaleString() : "?"} RON`
-                      : "Nespecificat"}
-                  </p>
+                  {selectedApplication.salary_expectation_min || selectedApplication.salary_expectation_max ? (
+                    <>
+                      <p className="mt-1 text-white">
+                        {selectedApplication.salary_expectation_min?.toLocaleString("ro-RO") ?? "?"} - {selectedApplication.salary_expectation_max?.toLocaleString("ro-RO") ?? "?"}{" "}
+                        {selectedApplication.salary_currency || "RON"} ({SALARY_PERIOD_LABELS[selectedApplication.salary_period] || "/lună"})
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        {selectedApplication.salary_expectation_min && (
+                          <span className="block">Min: ≈ {salaryConversionsLine(selectedApplication.salary_expectation_min, selectedApplication.salary_period || "month", selectedApplication.salary_currency || "RON")}</span>
+                        )}
+                        {selectedApplication.salary_expectation_max && (
+                          <span className="block">Max: ≈ {salaryConversionsLine(selectedApplication.salary_expectation_max, selectedApplication.salary_period || "month", selectedApplication.salary_currency || "RON")}</span>
+                        )}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-white">Nespecificat</p>
+                  )}
                 </div>
                 <div className="md:col-span-2">
                   <label className="text-xs text-gray-500 uppercase tracking-wider">Link aplicație</label>
@@ -578,6 +815,53 @@ function AdminApplicationsPageContent() {
           </div>
         </div>
       )}
+
+      {/* Create/Edit Company Modal */}
+        {(showCompanyForm || editingCompany) && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+            <div className="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold text-white">
+                    {editingCompany ? "Editează companie" : "Companie nouă"}
+                  </h2>
+                  <button
+                    onClick={() => { setShowCompanyForm(false); setEditingCompany(null); }}
+                    className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+                  >
+                    <XCircle className="w-5 h-5" />
+                  </button>
+                </div>
+                <CompanyForm
+                  mode={editingCompany ? "edit" : "create"}
+                  initialData={editingCompany || undefined}
+                  onSubmit={handleSubmitCompanyForm}
+                  onCancel={() => { setShowCompanyForm(false); setEditingCompany(null); }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        show={!!deleteTarget}
+        title={deleteTarget?.kind === "company" ? "Ștergere companie" : "Ștergere aplicație"}
+        message={
+          <>
+            Ești sigur că vrei să ștergi{" "}
+            {deleteTarget?.kind === "company" ? "compania" : "aplicația"}{" "}
+            <strong>{deleteTarget?.name}</strong>?
+            {deleteTarget?.kind === "application" && " Toate datele asociate (istoric, documente, stadiu) vor fi pierdute."}
+            {" "}Această acțiune nu poate fi anulată.
+          </>
+        }
+        confirmLabel="Șterge permanent"
+        busy={deletingTarget}
+        onConfirm={confirmDeleteTarget}
+        onCancel={() => { if (!deletingTarget) setDeleteTarget(null); }}
+        testId="application-delete-modal"
+      />
     </div>
   );
 }

@@ -47,6 +47,8 @@ export async function uploadPhotos(
   let uploaded = 0;
 
   for (const file of files) {
+    // Skip empty/phantom files (e.g. a file input with no selection)
+    if (!file || !file.name || file.size === 0) continue;
     const ext = file.name.split('.').pop()?.toLowerCase() || 'bin';
     const fileName = `${clientId}_${crypto.randomUUID()}.${ext}`;
     const storagePath = `uploads/${fileName}`;

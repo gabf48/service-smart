@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { X, Building2, Plus, Loader2, Calendar } from "lucide-react";
 import type { ServiceApplicationCompany, ServiceApplicationStage, ServiceApplicationSource, CreateClientApplicationInput, UpdateClientApplicationInput, CreateApplicationCompanyInput } from "@/lib/service/types";
 import { createApplicationCompany } from "@/lib/service/application";
+import { SALARY_CURRENCIES, salaryConversionsLine } from "@/lib/service/salary";
 
 interface ServiceApplicationFormProps {
   mode: "create" | "edit";
@@ -56,6 +57,8 @@ export function ServiceApplicationForm({
     source_id: initialData?.source_id || "",
     salary_expectation_min: initialData?.salary_expectation_min?.toString() || "",
     salary_expectation_max: initialData?.salary_expectation_max?.toString() || "",
+    salary_currency: initialData?.salary_currency || "RON",
+    salary_period: initialData?.salary_period || "month",
     contract_type: initialData?.contract_type || "",
     work_mode: initialData?.work_mode || "",
     contact_person: initialData?.contact_person || "",
@@ -112,6 +115,11 @@ export function ServiceApplicationForm({
     }
   };
 
+  const salaryConversions = {
+    min: formData.salary_expectation_min ? parseInt(formData.salary_expectation_min, 10) : 0,
+    max: formData.salary_expectation_max ? parseInt(formData.salary_expectation_max, 10) : 0,
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.company_id || !formData.position_title) {
@@ -126,6 +134,10 @@ export function ServiceApplicationForm({
       setError("Stadiul este obligatoriu");
       return;
     }
+    if (!clientId) {
+      setError("Nu există niciun client în sistem. Adaugă un client mai întâi.");
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -134,8 +146,12 @@ export function ServiceApplicationForm({
       const submitData = {
         ...formData,
         client_id: clientId,
+        // Câmpurile opționale nu trebuie trimise ca "" — colonelo UUID/DATE resping șirul gol
+        source_id: formData.source_id || undefined,
         salary_expectation_min: formData.salary_expectation_min ? parseInt(formData.salary_expectation_min, 10) : undefined,
         salary_expectation_max: formData.salary_expectation_max ? parseInt(formData.salary_expectation_max, 10) : undefined,
+        salary_currency: formData.salary_currency,
+        salary_period: formData.salary_period,
         applied_date: formData.applied_date,
         deadline_date: formData.deadline_date || undefined,
       };
@@ -351,7 +367,7 @@ export function ServiceApplicationForm({
         {/* Salary Expectations */}
         <fieldset className="border border-gray-700 rounded-lg p-4">
           <legend className="text-sm font-medium text-gray-300 px-2">Așteptări salariale (opțional)</legend>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Salariu minim așteptat</label>
               <input
@@ -374,7 +390,46 @@ export function ServiceApplicationForm({
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">Monedă</label>
+              <select
+                value={formData.salary_currency}
+                onChange={e => handleChange("salary_currency", e.target.value)}
+                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {SALARY_CURRENCIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">Perioadă</label>
+              <select
+                value={formData.salary_period}
+                onChange={e => handleChange("salary_period", e.target.value)}
+                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="hour">per oră</option>
+                <option value="day">per zi</option>
+                <option value="week">per săptămână</option>
+                <option value="month">per lună</option>
+              </select>
+            </div>
           </div>
+          {(salaryConversions.min || salaryConversions.max) && (
+            <p className="text-xs text-gray-400 mt-3 leading-relaxed" data-testid="salary-conversions">
+              {salaryConversions.min && (
+                <span className="block">
+                  Min: ≈ {salaryConversionsLine(salaryConversions.min, formData.salary_period, formData.salary_currency)}
+                </span>
+              )}
+              {salaryConversions.max && (
+                <span className="block">
+                  Max: ≈ {salaryConversionsLine(salaryConversions.max, formData.salary_period, formData.salary_currency)}
+                </span>
+              )}
+            </p>
+          )}
         </fieldset>
 
         {/* Job Description */}

@@ -247,10 +247,9 @@ test.describe.serial("Service - Photos", () => {
     await expect(page.getByText(/Se încarcă/i)).not.toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId("service-photos-main-image")).toBeVisible({ timeout: 5000 });
 
-    // Click delete on the photo
+    // Click delete on the photo, then confirm inline
     await page.getByTestId("service-photos-delete-btn").click();
-
-    page.once("dialog", dialog => dialog.accept());
+    await page.getByTestId("service-photos-delete-confirm").click();
 
     // Photo should be gone (or at least the first one changed)
     await page.waitForTimeout(500);

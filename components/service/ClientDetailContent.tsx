@@ -8,9 +8,8 @@ import { ServiceOffersList } from "./ServiceOffersList";
 import { ServiceFinancialTab } from "./ServiceFinancialTab";
 import { ServiceHistoryTab } from "./ServiceHistoryTab";
 import { ServicePersonalTab } from "./ServicePersonalTab";
-import { ServiceApplicationsTab } from "./ServiceApplicationsTab";
 
-type SectionKey = "personal" | "devices" | "photos" | "offers" | "financial" | "history" | "applications";
+type SectionKey = "personal" | "devices" | "photos" | "offers" | "financial" | "history";
 
 interface ClientDetailContentProps {
   client: ClientDetail;
@@ -113,12 +112,6 @@ export function ClientDetailContent({
           client={client}
           editMode={editMode}
           onAddHistory={onHistoryAdded}
-        />
-      )}
-      {currentSection === "applications" && (
-        <ServiceApplicationsTab
-          client={client}
-          editMode={editMode}
         />
       )}
     </div>

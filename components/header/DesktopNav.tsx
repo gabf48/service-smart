@@ -73,6 +73,7 @@ export function DesktopNav({
               <Link
                 key={item.key}
                 href={item.href}
+                data-testid={`${item.key}-nav-link`}
                 className="flex items-center gap-2 px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white"
               >
                 <span>{item.icon}</span>

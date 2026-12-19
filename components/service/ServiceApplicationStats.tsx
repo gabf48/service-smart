@@ -70,7 +70,7 @@ export function ServiceApplicationStats({ stats }: ServiceApplicationStatsProps)
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4" data-testid="application-stats">
+    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4" data-testid="application-stats">
       {statCards.map((stat, i) => (
         <div
           key={i}
@@ -90,7 +90,7 @@ export function ServiceApplicationStats({ stats }: ServiceApplicationStatsProps)
 
       {/* By Stage Breakdown */}
       {Object.keys(stats.byStage).length > 0 && (
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-full">
           <div className="bg-gray-900/50 rounded-xl border border-gray-700 p-4">
             <h4 className="font-medium text-white mb-3 flex items-center gap-2">
               <PieChart className="w-5 h-5 text-blue-400" />
@@ -134,7 +134,7 @@ export function ServiceApplicationStats({ stats }: ServiceApplicationStatsProps)
 
       {/* By Source Breakdown */}
       {Object.keys(stats.bySource).length > 0 && (
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-full">
           <div className="bg-gray-900/50 rounded-xl border border-gray-700 p-4">
             <h4 className="font-medium text-white mb-3 flex items-center gap-2">
               <BarChart2 className="w-5 h-5 text-green-400" />

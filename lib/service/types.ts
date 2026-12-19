@@ -632,6 +632,8 @@ export interface ServiceClientApplication {
   salary_expectation_min: number | null;
   salary_expectation_max: number | null;
   salary_offered: number | null;
+  salary_currency: string;
+  salary_period: string;
   contract_type: string;
   work_mode: string;
   contact_person: string;
@@ -714,6 +716,8 @@ export interface CreateClientApplicationInput {
   deadline_date?: string;
   salary_expectation_min?: number;
   salary_expectation_max?: number;
+  salary_currency?: string;
+  salary_period?: string;
   contract_type?: string;
   work_mode?: string;
   contact_person?: string;
@@ -734,6 +738,8 @@ export interface UpdateClientApplicationInput {
   salary_expectation_min?: number | null;
   salary_expectation_max?: number | null;
   salary_offered?: number | null;
+  salary_currency?: string;
+  salary_period?: string;
   contract_type?: string;
   work_mode?: string;
   contact_person?: string;

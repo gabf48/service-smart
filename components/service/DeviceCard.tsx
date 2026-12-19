@@ -146,7 +146,7 @@ export function DeviceCard({
           {isEditing ? (
             <div className="flex gap-2">
               <button
-                onClick={onCancelEdit}
+                onClick={(e) => { e.stopPropagation(); onCancelEdit(); }}
                 className="p-2 hover:bg-gray-700 rounded text-gray-400 hover:text-white"
                 title="Anulare"
                 data-testid={`service-device-edit-cancel-${device.id}`}
@@ -157,7 +157,7 @@ export function DeviceCard({
           ) : !isDeleting ? (
             <div className="flex gap-1">
               <button
-                onClick={() => onStartEdit(device)}
+                onClick={(e) => { e.stopPropagation(); onStartEdit(device); }}
                 className="p-2 hover:bg-gray-700 rounded text-gray-400 hover:text-white"
                 title="Editează"
                 data-testid={`service-device-edit-btn-${device.id}`}
@@ -165,7 +165,7 @@ export function DeviceCard({
                 ✏️
               </button>
               <button
-                onClick={() => onConfirmDelete(device.id)}
+                onClick={(e) => { e.stopPropagation(); onConfirmDelete(device.id); }}
                 className="p-2 hover:bg-red-900/50 rounded text-red-400 hover:text-red-300"
                 title="Șterge"
                 data-testid={`service-device-delete-btn-${device.id}`}
@@ -175,10 +175,10 @@ export function DeviceCard({
             </div>
           ) : (
             <div className="flex gap-2">
-              <button onClick={() => onExecuteDelete(device.id)} className="px-3 py-1 text-sm bg-red-600 hover:bg-red-500 rounded text-white" data-testid={`service-device-delete-confirm-${device.id}`}>
+              <button onClick={(e) => { e.stopPropagation(); onExecuteDelete(device.id); }} className="px-3 py-1 text-sm bg-red-600 hover:bg-red-500 rounded text-white" data-testid={`service-device-delete-confirm-${device.id}`}>
                 Confirmă
               </button>
-              <button onClick={onCancelDelete} className="px-3 py-1 text-sm bg-gray-700 hover:bg-gray-600 rounded text-white" data-testid={`service-device-delete-cancel-${device.id}`}>
+              <button onClick={(e) => { e.stopPropagation(); onCancelDelete(); }} className="px-3 py-1 text-sm bg-gray-700 hover:bg-gray-600 rounded text-white" data-testid={`service-device-delete-cancel-${device.id}`}>
                 Anulare
               </button>
             </div>
@@ -248,7 +248,7 @@ export function DeviceCard({
                     href={device.ai_discussion_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 underline mt-1 inline-block truncate max-w-full"
+                    className="block text-blue-400 hover:text-blue-300 underline mt-1 truncate max-w-full"
                     title={device.ai_discussion_link}
                   >
                     {device.ai_discussion_link}
