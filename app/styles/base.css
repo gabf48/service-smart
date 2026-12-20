@@ -19,6 +19,8 @@ body {
 html {
   background: #000;
   scroll-behavior: smooth;
+  /* Keep focused/scrolled elements clear of the sticky header (~4.5rem) */
+  scroll-padding-top: 5rem;
 }
 
 body {
