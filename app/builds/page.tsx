@@ -349,7 +349,10 @@ function BuildsPageContent() {
 
 export default function BuildsPage() {
   return (
-    <ProtectedRoute>
+    // adminMenuKey gates admins only (see ProtectedRoute): an admin without
+    // the "builds" key is redirected, while regular users always keep access
+    // so they can download builds.
+    <ProtectedRoute adminMenuKey="builds">
       <BuildsPageContent />
     </ProtectedRoute>
   );
