@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useRouter } from "next/navigation";
 
-type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications";
+type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications" | "builds";
 
 export default function ProtectedRoute({
   children,

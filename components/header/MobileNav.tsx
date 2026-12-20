@@ -5,10 +5,11 @@ import Link from "next/link";
 import { mobileItemClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
+import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users" | "applications";
+  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds";
   label: string;
   href: string;
   icon: string;
@@ -19,6 +20,7 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "cauta-componente", label: "Caută componente", href: "/cauta-componente", icon: "🔍" },
   { key: "admin-users", label: "User Management", href: "/admin/users", icon: "👥" },
   { key: "applications", label: "Aplicații Job", href: "/applications", icon: "💼" },
+  { key: "builds", label: "Build-uri", href: "/builds", icon: "📦" },
 ];
 
 export function MobileNav({
@@ -28,12 +30,13 @@ export function MobileNav({
   pathname: string | null;
   onClose: () => void;
 }) {
-  const { role, adminMenuAccess } = useAuth();
-  const isAdmin = role === "admin";
+  const { adminMenuAccess } = useAuth();
   const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
-  const visibleAdminItems = ADMIN_MENU_ITEMS.filter((item) =>
-    isAdmin && adminMenuAccess[item.key] === true
+  // Shown to anyone granted access from User Management: admins (which get
+  // all keys by default via getAdminMenuAccess) and regular users alike.
+  const visibleAdminItems = ADMIN_MENU_ITEMS.filter(
+    (item) => adminMenuAccess[item.key] === true
   );
 
   return (
@@ -113,6 +116,7 @@ export function MobileNav({
               </div>
             )}
 
+            <UserChip variant="mobile" />
             <LogoutButton variant="mobile" />
             <LoginButton variant="mobile" />
           </div>

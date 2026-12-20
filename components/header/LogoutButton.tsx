@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LogOut, Loader2 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { mobileItemClass } from "./headerUtils";
 
@@ -45,9 +46,15 @@ export function LogoutButton({
       data-testid="logout-button"
       onClick={handleClick}
       disabled={pending}
-      className="relative rounded-full px-3 py-2 text-sm whitespace-nowrap text-white/80 transition-all duration-200 hover:bg-white/10 hover:text-white disabled:opacity-60"
+      title="Deconectare"
+      aria-label="Deconectare"
+      className="relative rounded-full p-2 text-white/80 transition-all duration-200 hover:bg-white/10 hover:text-white disabled:opacity-60"
     >
-      {pending ? "Se deconectează…" : "Deconectare"}
+      {pending ? (
+        <Loader2 className="h-5 w-5 animate-spin" />
+      ) : (
+        <LogOut className="h-5 w-5" />
+      )}
     </button>
   );
 }
