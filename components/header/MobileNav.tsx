@@ -5,6 +5,7 @@ import Link from "next/link";
 import { mobileItemClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
+import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
@@ -115,6 +116,7 @@ export function MobileNav({
               </div>
             )}
 
+            <UserChip variant="mobile" />
             <LogoutButton variant="mobile" />
             <LoginButton variant="mobile" />
           </div>

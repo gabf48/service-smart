@@ -4,6 +4,7 @@ import Link from "next/link";
 import { linkClass, isActivePath } from "./headerUtils";
 import { useAuth } from "@/app/context/AuthContext";
 import { LogoutButton } from "./LogoutButton";
+import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
@@ -95,7 +96,10 @@ export function DesktopNav({
         }
       `}</style>
 
-      <LogoutButton variant="desktop" />
+      <div className="flex items-center gap-2">
+        <UserChip variant="desktop" />
+        <LogoutButton variant="desktop" />
+      </div>
       <LoginButton variant="desktop" />
     </nav>
   );
