@@ -8,8 +8,16 @@ export async function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
 
   if (host.startsWith("www.")) {
-    url.host = host.replace("www.", "");
-    return NextResponse.redirect(url, 301);
+    // Build the target explicitly: assigning `url.host` keeps the port that
+    // Next inferred from the (possibly ported) Host header, which behind the
+    // nginx proxy on :3000 produced redirects to "service-smart.ro:3000" —
+    // a dead port. hostname + explicit strip drops it.
+    const hostname = host.replace(/^www\./, "").replace(/:\d+$/, "");
+    const target = new URL(
+      request.nextUrl.pathname + request.nextUrl.search,
+      `https://${hostname}`
+    );
+    return NextResponse.redirect(target, 301);
   }
   // Local development / Playwright run over plain http://localhost:3000 —
   // there is no TLS server there, so forcing https: would break the request.
