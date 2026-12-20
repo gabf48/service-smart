@@ -3,7 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { mapSupabaseAuthErrorToRo } from "@/utils/authErrorsRo";
-import { getAdminMenuAccess } from "@/app/context/authService";
 
 export function useLoginSubmit() {
   const router = useRouter();
@@ -70,14 +69,8 @@ export function useLoginSubmit() {
 
     // Default redirect to first accessible page for role
     // Admin: /service (first in DashboardSidebar)
-    // User with granted menu access: /dashboard/user/history (first in both sidebars)
-    // User with no menu access at all: /home
-    let defaultRedirect = "/service";
-    if (role !== "admin") {
-      const access = await getAdminMenuAccess(user.id);
-      const hasAnyAccess = Object.values(access).some(Boolean);
-      defaultRedirect = hasAnyAccess ? "/dashboard/user/history" : "/home";
-    }
+    // User: /home (their granted menu items show up in the header)
+    const defaultRedirect = role === "admin" ? "/service" : "/home";
     console.log("DEFAULT REDIRECT TO:", defaultRedirect);
     router.push(defaultRedirect);
   };
