@@ -103,7 +103,7 @@ adminTest.describe("auth buttons (logged-in admin)", () => {
       // Should see logout button
       const logout = page.getByTestId("logout-button");
       await expect(logout).toBeVisible();
-      await expect(logout).toHaveText(/deconectare/i);
+      await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
 
       // Should NOT see login button
       await expect(page.getByTestId("login-button")).toHaveCount(0);
@@ -127,7 +127,7 @@ userTest.describe("auth buttons (logged-in user)", () => {
       // Should see logout button
       const logout = page.getByTestId("logout-button");
       await expect(logout).toBeVisible();
-      await expect(logout).toHaveText(/deconectare/i);
+      await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
 
       // Should NOT see login button
       await expect(page.getByTestId("login-button")).toHaveCount(0);
