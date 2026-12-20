@@ -29,12 +29,13 @@ export function MobileNav({
   pathname: string | null;
   onClose: () => void;
 }) {
-  const { role, adminMenuAccess } = useAuth();
-  const isAdmin = role === "admin";
+  const { adminMenuAccess } = useAuth();
   const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
-  const visibleAdminItems = ADMIN_MENU_ITEMS.filter((item) =>
-    isAdmin && adminMenuAccess[item.key] === true
+  // Shown to anyone granted access from User Management: admins (which get
+  // all keys by default via getAdminMenuAccess) and regular users alike.
+  const visibleAdminItems = ADMIN_MENU_ITEMS.filter(
+    (item) => adminMenuAccess[item.key] === true
   );
 
   return (
