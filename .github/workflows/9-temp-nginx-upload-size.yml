@@ -26,15 +26,20 @@ jobs:
           key: ${{ secrets.PROD_SSH_KEY }}
           script: |
             set -e
-            CONF=/etc/nginx/sites-available/service-smart.ro
-            echo "Before:"; sudo grep -n "client_max_body_size" "$CONF" || echo "(no directive)"
-            if ! sudo grep -q "client_max_body_size" "$CONF"; then
-              sudo sed -i '/server_name service-smart.ro;/a\    client_max_body_size 1100m;' "$CONF"
-            else
-              sudo sed -i 's/client_max_body_size[^;]*;/client_max_body_size 1100m;/' "$CONF"
+            echo "SSH user: $(whoami) (uid $(id -u))"
+            if [ "$(id -u)" != "0" ]; then
+              echo "ERROR: non-root user without passwordless sudo; nginx config must be edited manually"
+              exit 1
             fi
-            echo "After:"; sudo grep -n "client_max_body_size" "$CONF"
-            sudo nginx -t && sudo systemctl reload nginx
+            CONF=/etc/nginx/sites-available/service-smart.ro
+            echo "Before:"; grep -n "client_max_body_size" "$CONF" || echo "(no directive)"
+            if ! grep -q "client_max_body_size" "$CONF"; then
+              sed -i '/server_name service-smart.ro;/a\    client_max_body_size 1100m;' "$CONF"
+            else
+              sed -i 's/client_max_body_size[^;]*;/client_max_body_size 1100m;/' "$CONF"
+            fi
+            echo "After:"; grep -n "client_max_body_size" "$CONF"
+            nginx -t && systemctl reload nginx
 
       - name: Staging nginx
         uses: appleboy/ssh-action@v1.0.3
@@ -43,17 +48,17 @@ jobs:
           username: ${{ secrets.STG_SSH_USER }}
           key: ${{ secrets.STG_SSH_KEY }}
           script: |
-            CONF=$(sudo grep -rl "stg.service-smart.ro" /etc/nginx/sites-available/ 2>/dev/null | head -1 || true)
+            CONF=$(grep -rl "stg.service-smart.ro" /etc/nginx/sites-available/ 2>/dev/null | head -1 || true)
             if [ -z "$CONF" ]; then
               echo "No staging nginx config found with stg.service-smart.ro; skipping"
               exit 0
             fi
             echo "Staging config: $CONF"
-            echo "Before:"; sudo grep -n "client_max_body_size" "$CONF" || echo "(no directive)"
-            if ! sudo grep -q "client_max_body_size" "$CONF"; then
-              sudo sed -i '/server_name .*stg\.service-smart\.ro;/a\    client_max_body_size 1100m;' "$CONF"
+            echo "Before:"; grep -n "client_max_body_size" "$CONF" || echo "(no directive)"
+            if ! grep -q "client_max_body_size" "$CONF"; then
+              sed -i '/server_name .*stg\.service-smart\.ro;/a\    client_max_body_size 1100m;' "$CONF"
             else
-              sudo sed -i 's/client_max_body_size[^;]*;/client_max_body_size 1100m;/' "$CONF"
+              sed -i 's/client_max_body_size[^;]*;/client_max_body_size 1100m;/' "$CONF"
             fi
-            echo "After:"; sudo grep -n "client_max_body_size" "$CONF"
-            sudo nginx -t && sudo systemctl reload nginx
+            echo "After:"; grep -n "client_max_body_size" "$CONF"
+            nginx -t && systemctl reload nginx
