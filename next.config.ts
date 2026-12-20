@@ -60,6 +60,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Turbopack disabled via NEXT_DISABLE_TURBOPACK=1 env var in build script
+  experimental: {
+    // Default is 10 MB, which silently truncates request bodies when they are
+    // cloned (middleware present) — large uploads to /api/builds/upload failed.
+    proxyClientMaxBodySize: "1100mb",
+  },
   async headers() {
     return [
       {
