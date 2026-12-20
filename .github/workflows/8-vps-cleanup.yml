@@ -17,7 +17,7 @@ on:
           - staging
           - both
       retention_days:
-        description: "Delete leftovers older than N days"
+        description: "Delete leftovers older than N days (0 = older than 1 hour, for emergency disk cleanup)"
         required: true
         default: "7"
         type: string
@@ -49,7 +49,10 @@ jobs:
             freed=0
             for d in "${APP_DIR}"_build_* "${APP_DIR}"_backup_* "${APP_DIR}"_failed_*; do
               [ -d "$d" ] || continue
-              if [ "$(find "$d" -maxdepth 0 -mtime +"$RETENTION_DAYS" 2>/dev/null | wc -l)" -gt 0 ]; then
+              # retention_days=0 -> anything older than 1 hour (emergency disk cleanup);
+      # otherwise normal day-based retention (find -mtime +0 would skip same-day dirs)
+      AGE_FLAG="-mtime"; [ "$RETENTION_DAYS" = "0" ] && AGE_FLAG="-mmin +60" || AGE_FLAG="+$RETENTION_DAYS"
+      if [ "$(find "$d" -maxdepth 0 $AGE_FLAG 2>/dev/null | wc -l)" -gt 0 ]; then
                 size=$(du -sm "$d" 2>/dev/null | cut -f1)
                 echo "Removing $d (${size} MB)"
                 rm -rf "$d"
@@ -75,7 +78,10 @@ jobs:
             freed=0
             for d in "${APP_DIR}"_build_* "${APP_DIR}"_backup_* "${APP_DIR}"_failed_*; do
               [ -d "$d" ] || continue
-              if [ "$(find "$d" -maxdepth 0 -mtime +"$RETENTION_DAYS" 2>/dev/null | wc -l)" -gt 0 ]; then
+              # retention_days=0 -> anything older than 1 hour (emergency disk cleanup);
+      # otherwise normal day-based retention (find -mtime +0 would skip same-day dirs)
+      AGE_FLAG="-mtime"; [ "$RETENTION_DAYS" = "0" ] && AGE_FLAG="-mmin +60" || AGE_FLAG="+$RETENTION_DAYS"
+      if [ "$(find "$d" -maxdepth 0 $AGE_FLAG 2>/dev/null | wc -l)" -gt 0 ]; then
                 size=$(du -sm "$d" 2>/dev/null | cut -f1)
                 echo "Removing $d (${size} MB)"
                 rm -rf "$d"
