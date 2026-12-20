@@ -2,6 +2,11 @@ name: E2E Tests Parallel (PR)
 
 # Runs E2E tests in parallel (4 shards) on PRs to stg/main
 # Uses Playwright sharding for distributed test execution
+#
+# Auth setup runs ONCE in a dedicated job (auth-setup) and its storageState
+# files are shared with every shard via an artifact. Previously each shard
+# waited on a polling loop for files that only existed on shard 1's runner,
+# so shards 2-4 always timed out.
 
 on:
   pull_request:
@@ -36,10 +41,61 @@ permissions:
   pull-requests: write
 
 jobs:
+  auth-setup:
+    name: Auth setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Configure environment (by target)
+        run: |
+          if [ "${{ github.event.inputs.target }}" = "production" ]; then
+            echo "PLAYWRIGHT_BASE_URL=${{ secrets.PLAYWRIGHT_BASE_URL_PRODUCTION }}" >> $GITHUB_ENV
+            echo "PLAYWRIGHT_SUPABASE_URL=${{ secrets.PLAYWRIGHT_SUPABASE_URL_PRODUCTION }}" >> $GITHUB_ENV
+            echo "PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY=${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_PRODUCTION }}" >> $GITHUB_ENV
+          else
+            echo "PLAYWRIGHT_BASE_URL=${{ secrets.PLAYWRIGHT_BASE_URL_STAGING }}" >> $GITHUB_ENV
+            echo "PLAYWRIGHT_SUPABASE_URL=${{ secrets.PLAYWRIGHT_SUPABASE_URL_STAGING }}" >> $GITHUB_ENV
+            echo "PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY=${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_STAGING }}" >> $GITHUB_ENV
+          fi
+
+      - name: Run auth setup
+        run: npx playwright test --project=setup-admin --project=setup-user
+        env:
+          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
+          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
+          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
+          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
+
+      - name: Upload auth state
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-auth-state
+          path: tests/e2e/.auth/
+          retention-days: 1
+
   test:
     name: E2E Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    needs: auth-setup
     strategy:
       fail-fast: false
       matrix:
@@ -62,10 +118,13 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
 
-      - name: Clean old auth state
-        run: rm -f tests/e2e/.auth/admin.json tests/e2e/.auth/user.json
+      - name: Download auth state
+        uses: actions/download-artifact@v4
+        with:
+          name: playwright-auth-state
+          path: tests/e2e/.auth/
 
       - name: Configure environment (by target)
         run: |
@@ -79,32 +138,6 @@ jobs:
             echo "PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY=${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_STAGING }}" >> $GITHUB_ENV
           fi
 
-      - name: Run auth setup (only on shard 1)
-        if: matrix.shard == 1
-        run: npx playwright test --project=setup-admin --project=setup-user
-        env:
-          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
-          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
-          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
-          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
-          PLAYWRIGHT_SUPABASE_URL: ${{ env.PLAYWRIGHT_SUPABASE_URL }}
-          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ env.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY }}
-          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
-
-      - name: Wait for auth setup (shards 2-4)
-        if: matrix.shard != 1
-        run: |
-          for i in {1..30}; do
-            if [ -f tests/e2e/.auth/admin.json ] && [ -f tests/e2e/.auth/user.json ]; then
-              echo "Auth files ready"
-              exit 0
-            fi
-            echo "Waiting for auth setup... ($i/30)"
-            sleep 2
-          done
-          echo "Auth setup timed out"
-          exit 1
-
       - name: Run tests (sharded)
         run: |
           if [ "${{ github.event.inputs.suite }}" = "all" ]; then
@@ -117,9 +150,6 @@ jobs:
           PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
           PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
           PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
-          PLAYWRIGHT_SUPABASE_URL: ${{ env.PLAYWRIGHT_SUPABASE_URL }}
-          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ env.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY }}
-          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
 
       - name: Upload Playwright report
         if: always()
