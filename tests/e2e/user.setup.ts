@@ -28,8 +28,9 @@ setup("authenticate as user", async ({ page }) => {
     email,
     password,
     authFile: userAuthFile,
-    successUrl: /dashboard|reviews|user/i,
+    // Regular users now land on /home after login (granted menu items show in the header)
+    successUrl: /home|dashboard|reviews|user/i,
     label: "User",
-    checkUrl: "/dashboard/user/history",
+    checkUrl: "/home",
   });
 });
