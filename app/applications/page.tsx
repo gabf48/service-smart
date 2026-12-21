@@ -618,6 +618,7 @@ function AdminApplicationsPageContent() {
               clientId={editingApplication?.client_id || clients[0]?.id || ""}
               onSubmit={handleSubmitForm}
               onCancel={() => { setShowForm(false); setEditingApplication(null); }}
+              onCompanyCreated={(newCompany) => setCompanies(prev => [newCompany, ...prev])}
             />
           </div>
         </div>
