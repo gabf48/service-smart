@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Briefcase, Plus, Edit, Trash2, FileText, Upload, Download, Eye, ChevronDown, ChevronUp, Clock, Mail, Phone, Globe, MapPin, Star, Award, Target, TrendingUp, AlertCircle, CheckCircle, XCircle, HelpCircle, Loader2, Filter, Calendar, Building2, File, Paperclip } from "lucide-react";
 import type { ServiceClientApplication, ServiceApplicationCompany, ServiceApplicationStage, ServiceApplicationSource, CreateClientApplicationInput, UpdateClientApplicationInput, ServiceApplicationDocument, ApplicationStats, CreateApplicationDocumentInput } from "@/lib/service/types";
 import {
@@ -40,8 +40,10 @@ export function ServiceApplicationsTab({ client, editMode }: ServiceApplications
   const [filterStage, setFilterStage] = useState<string>("all");
   const [filterSource, setFilterSource] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "company" | "stage">("date_desc");
+  const companiesRevision = useRef(0);
 
   const fetchData = useCallback(async () => {
+    const revisionAtStart = companiesRevision.current;
     try {
       setLoading(true);
       setError(null);
@@ -53,7 +55,9 @@ export function ServiceApplicationsTab({ client, editMode }: ServiceApplications
         getApplicationStats(client.id),
       ]);
       setApplications(apps);
-      setCompanies(comps);
+      if (companiesRevision.current === revisionAtStart) {
+        setCompanies(comps);
+      }
       setStages(stgs);
       setSources(srcs);
       setStats(sts);
@@ -250,7 +254,10 @@ export function ServiceApplicationsTab({ client, editMode }: ServiceApplications
               clientId={client.id}
               onSubmit={handleSubmitForm}
               onCancel={() => { setShowForm(false); setEditingApplication(null); }}
-              onCompanyCreated={(newCompany) => setCompanies(prev => [newCompany, ...prev])}
+              onCompanyCreated={(newCompany) => {
+                companiesRevision.current += 1;
+                setCompanies(prev => [newCompany, ...prev]);
+              }}
             />
           </div>
         </div>
