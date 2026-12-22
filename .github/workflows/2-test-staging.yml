@@ -33,10 +33,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
-      # Shard tests across 4 parallel jobs for faster execution
+      # Auth state is shared, so keep setup and tests in one runner.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1]
 
     steps:
       - name: Checkout code
@@ -56,9 +56,6 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 
-      - name: Clean old auth state
-        run: rm -f tests/e2e/.auth/admin.json tests/e2e/.auth/user.json
-
       - name: Configure environment (by target)
         run: |
           if [ "${{ github.event.inputs.target }}" = "production" ]; then
@@ -71,38 +68,12 @@ jobs:
             echo "PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY=${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_STAGING }}" >> $GITHUB_ENV
           fi
 
-      - name: Run auth setup (only on shard 1)
-        if: matrix.shard == 1
-        run: npx playwright test --project=setup-admin --project=setup-user
-        env:
-          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
-          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
-          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
-          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
-          PLAYWRIGHT_SUPABASE_URL: ${{ env.PLAYWRIGHT_SUPABASE_URL }}
-          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ env.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY }}
-          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
-
-      - name: Wait for auth setup (shards 2-4)
-        if: matrix.shard != 1
-        run: |
-          for i in {1..30}; do
-            if [ -f tests/e2e/.auth/admin.json ] && [ -f tests/e2e/.auth/user.json ]; then
-              echo "Auth files ready"
-              exit 0
-            fi
-            echo "Waiting for auth setup... ($i/30)"
-            sleep 2
-          done
-          echo "Auth setup timed out"
-          exit 1
-
-      - name: Run tests (sharded)
+      - name: Run tests
         run: |
           if [ "${{ github.event.inputs.suite }}" = "all" ]; then
-            npx playwright test --shard=${{ matrix.shard }}/4
+            npx playwright test --shard=1/1
           else
-            npx playwright test --grep "@${{ github.event.inputs.suite }}" --shard=${{ matrix.shard }}/4
+            npx playwright test --grep "@${{ github.event.inputs.suite }}" --shard=1/1
           fi
         env:
           PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}

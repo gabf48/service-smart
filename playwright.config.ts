@@ -4,7 +4,16 @@ import dotenv from "dotenv";
 dotenv.config({ path: ".env.playwright" });
 
 const isCI = !!process.env.CI;
+const useWebServer = !isCI || process.env.PLAYWRIGHT_USE_WEB_SERVER === "true";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
+
+// Allow only the staging subdomain; keep production and unknown subdomains blocked.
+const hostname = new URL(baseURL).hostname.toLowerCase();
+const isServiceSmartDomain =
+  hostname === "service-smart.ro" || hostname.endsWith(".service-smart.ro");
+if (isServiceSmartDomain && hostname !== "stg.service-smart.ro") {
+  throw new Error("❌ SAFETY ERROR: Playwright tests are strictly prohibited from running against live production (service-smart.ro)!");
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -19,8 +28,8 @@ export default defineConfig({
 
   retries: isCI ? 1 : 0,
 
-  // Use 4 workers on CI for parallel execution, auto (CPU-based) locally
-  workers: isCI ? 4 : undefined,
+  // The E2E suite shares Supabase auth state, which is not safe across workers.
+  workers: 1,
 
   reporter: isCI
     ? [["github"], ["html", { open: "never" }]]
@@ -36,14 +45,14 @@ export default defineConfig({
     navigationTimeout: 30_000,
   },
 
-  webServer: isCI
-    ? undefined
-    : {
+  webServer: useWebServer
+    ? {
         command: "npm run build && npm run start",
         url: baseURL,
         reuseExistingServer: true,
-        timeout: 120_000,
-      },
+        timeout: isCI ? 300_000 : 120_000,
+      }
+    : undefined,
 
   projects: [
     {
@@ -56,10 +65,10 @@ export default defineConfig({
     },
     {
       name: "chromium",
+      dependencies: ["setup-admin", "setup-user"],
       use: {
         ...devices["Desktop Chrome"],
       },
-      // Dependencies removed: auth setup runs as separate workflow step
       testIgnore: [/.*auth\.setup\.ts/, /.*user\.setup\.ts/],
     },
   ],

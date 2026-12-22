@@ -36,7 +36,7 @@ test.describe.serial("Service - Table Sorting", () => {
     const values: string[] = [];
     const count = await rows.count();
     for (let i = 0; i < count; i++) {
-      const cell = rows.nth(i).locator("td").nth(columnIndex);
+      const cell = rows.nth(i).locator("td").nth(columnIndex + 1);
       values.push((await cell.textContent())?.trim() || "");
     }
     return values;
@@ -74,10 +74,13 @@ test.describe.serial("Service - Table Sorting", () => {
     await expect(header).toContainText("↑");
 
     const statuses = await getColumnValues(page, 1);
-    // Just verify the data changed order after sort (not checking exact sort order due to locale differences)
-    // and that we have the expected status values present
     expect(statuses.length).toBeGreaterThan(0);
-    expect(statuses.some(s => s.includes("Fără status") || s.includes("Finalizat") || s.includes("Așteaptă"))).toBe(true);
+    const sortedStatuses = [...statuses].sort((a, b) => {
+      const left = a.toLowerCase();
+      const right = b.toLowerCase();
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    expect(statuses).toEqual(sortedStatuses);
   });
 
   test("@service sorting by Telefon", async ({ page }) => {
@@ -196,13 +199,9 @@ test.describe.serial("Service - Table Sorting", () => {
 test.describe.serial("Service - Sorting with Filters", () => {
   const getMainClientNames = async (page: Page): Promise<string[]> => {
     const rows = page.locator("tbody tr[data-testid^='service-client-row-']").filter({ hasNotText: "▶" });
-    const names: string[] = [];
-    const count = await rows.count();
-    for (let i = 0; i < count; i++) {
-      const cell = rows.nth(i).locator("td").first();
-      names.push((await cell.textContent())?.trim() || "");
-    }
-    return names;
+    return rows.evaluateAll((elements) =>
+      elements.map((row) => row.querySelectorAll("td")[1]?.textContent?.trim() ?? "")
+    );
   };
 
   test("@service sorting works combined with search filter", async ({ page }) => {
@@ -215,9 +214,12 @@ test.describe.serial("Service - Sorting with Filters", () => {
     // Sort by name (first click on different column = asc)
     await clickWithRetry(page.locator("th", { hasText: "Client" }).first());
 
+    await expect.poll(async () => {
+      const names = await getMainClientNames(page);
+      return names.length > 0 && names.every((name) => name.includes("Alpha"));
+    }).toBe(true);
     const names = await getMainClientNames(page);
-    const filteredNames = names.filter(n => n.includes("Alpha"));
-    expect(filteredNames).toEqual([...filteredNames].sort((a, b) => a.localeCompare(b)));
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
   test("@service sorting works combined with status filter", async ({ page }) => {

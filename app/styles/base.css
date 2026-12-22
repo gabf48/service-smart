@@ -21,6 +21,13 @@ html {
   scroll-behavior: smooth;
 }
 
+/* body is the scroll container (overflow-y: auto above), so scroll-padding
+   must live there: keeps focused/scrolled elements clear of the sticky
+   header (~4.5rem). */
+body {
+  scroll-padding-top: 5rem;
+}
+
 body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;

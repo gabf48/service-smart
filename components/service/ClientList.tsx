@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import type { ClientListItem, ServiceStatus } from "@/lib/service/types";
 import { formatMoney, getStatusBadgeStyle } from "@/lib/service/utils";
+import { deleteClientsBulk } from "@/lib/service/client-bulk";
 
 type SortField = 'name' | 'status_name' | 'phone' | 'model' | 'ai_link' | 'total_income' | 'total_expense' | 'profit' | 'created_at' | 'updated_at';
 type SortDirection = 'asc' | 'desc';
@@ -14,6 +15,7 @@ interface ClientListProps {
   onClientSelect: (clientId: string) => void;
   onClientStatusChange: (clientId: string, newStatusId: string) => void;
   onClientDelete: (clientId: string) => Promise<void>;
+  onClientsBulkDeleted?: () => void;
 }
 
 const SORTABLE_FIELDS: SortField[] = ['name', 'status_name', 'phone', 'model', 'ai_link', 'total_income', 'total_expense', 'profit', 'created_at', 'updated_at'];
@@ -79,21 +81,91 @@ export function ClientList({
   onClientSelect,
   onClientStatusChange,
   onClientDelete,
+  onClientsBulkDeleted,
 }: ClientListProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
   const [sortField, setSortField] = useState<SortField>('updated_at');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
-  const handleDelete = async (clientId: string, clientName: string) => {
-    if (!confirm(`Ștergi clientul "${clientName}"? Toate datele asociate vor fi pierdute.`)) return;
+  // Custom Confirmation Modal state
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
+  const executeDelete = async (clientId: string) => {
     setDeletingId(clientId);
     try {
       await onClientDelete(clientId);
+      setSelectedClientIds(prev => prev.filter(id => id !== clientId));
     } finally {
       setDeletingId(null);
     }
+  };
+
+  const handleDelete = (clientId: string, clientName: string) => {
+    setConfirmModal({
+      isOpen: true,
+      title: "Șterge Client",
+      message: `Ești sigur că vrei să ștergi clientul "${clientName}"? Toate datele asociate (dispozitive, poze, oferte, tranzacții) vor fi pierdute definitiv.`,
+      onConfirm: () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        executeDelete(clientId);
+      },
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedClientIds.length === clients.length) {
+      setSelectedClientIds([]);
+    } else {
+      setSelectedClientIds(clients.map(c => c.id));
+    }
+  };
+
+  const toggleSelectClient = (clientId: string) => {
+    setSelectedClientIds(prev =>
+      prev.includes(clientId) ? prev.filter(id => id !== clientId) : [...prev, clientId]
+    );
+  };
+
+  const executeBulkDelete = async () => {
+    setBulkDeleting(true);
+    try {
+      await deleteClientsBulk(selectedClientIds);
+      setSelectedClientIds([]);
+      if (onClientsBulkDeleted) {
+        onClientsBulkDeleted();
+      }
+    } catch (error) {
+      console.error("Bulk delete failed:", error);
+      alert("A apărut o eroare la ștergerea în masă.");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = () => {
+    if (selectedClientIds.length === 0) return;
+    setConfirmModal({
+      isOpen: true,
+      title: "Ștergere În Masă Clienți",
+      message: `Ești sigur că vrei să ștergi cei ${selectedClientIds.length} clienți selectați și toate datele lor asociate?`,
+      onConfirm: () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        executeBulkDelete();
+      },
+    });
   };
 
   const handleSort = (field: SortField) => {
@@ -140,7 +212,23 @@ export function ClientList({
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-4">
+      {selectedClientIds.length > 0 && (
+        <div className="flex items-center justify-between bg-gray-900 border border-red-500/30 px-4 py-3 rounded-xl shadow-lg">
+          <span className="text-sm text-gray-300 font-medium">
+            {selectedClientIds.length} clienți selectați
+          </span>
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-50 transition-colors shadow-lg shadow-red-600/20"
+          >
+            <span>🗑️</span>
+            <span>{bulkDeleting ? "Se șterg..." : `Șterge selectat (${selectedClientIds.length})`}</span>
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="py-8 text-center text-gray-500">Se încarcă...</div>
@@ -148,9 +236,17 @@ export function ClientList({
         <div className="py-8 text-center text-gray-500">Nu există clienți care să corespundă filtrelor.</div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-700 w-full">
-          <table className="w-full text-sm min-w-[1000px]">
+          <table className="w-full text-sm min-w-[1050px]">
             <thead className="bg-gray-900/50">
               <tr className="text-left">
+                <th className="px-3 py-2 w-10">
+                  <input
+                    type="checkbox"
+                    checked={clients.length > 0 && selectedClientIds.length === clients.length}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                </th>
                 <th className={getSortHeaderClass('name')} onClick={() => handleSort('name')}>
                   <div className="flex items-center gap-1">Client {getSortIcon('name')}</div>
                 </th>
@@ -190,6 +286,7 @@ export function ClientList({
                 const primaryStatus = getPrimaryDeviceStatus(c);
                 const hasMultipleDevices = deviceStatuses.length > 1;
                 const expanded = isExpanded(c.id);
+                const isSelected = selectedClientIds.includes(c.id);
 
                 return (
                   <React.Fragment key={c.id}>
@@ -197,9 +294,17 @@ export function ClientList({
                     <tr
                       key={c.id}
                       data-testid={`service-client-row-${c.id}`}
-                      className={`hover:bg-gray-800/50 ${hasMultipleDevices ? 'cursor-pointer' : ''}`}
+                      className={`hover:bg-gray-800/50 ${isSelected ? 'bg-gray-800/70' : ''} ${hasMultipleDevices ? 'cursor-pointer' : ''}`}
                       onClick={() => onClientSelect(c.id)}
                     >
+                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectClient(c.id)}
+                          className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-3 py-2 font-medium">
                         <div className="flex items-center gap-2">
                           {hasMultipleDevices && (
@@ -262,16 +367,16 @@ export function ClientList({
                     {/* Expanded device rows - inline table rows */}
                     {hasMultipleDevices && expanded && deviceStatuses.slice(1).map((ds, idx) => {
                       const deviceFinancials = c.device_financials?.[ds.id] || { income: 0, expense: 0, profit: 0 };
-                      // Find the full device status with ai_discussion_link
                       const fullDeviceStatus = deviceStatuses.find(d => d.id === ds.id);
                       return (
                         <tr key={`${c.id}-device-${ds.id || idx}`} data-testid={`service-client-device-row-${c.id}-${ds.id || idx}`} className="bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                          <td className="px-3 py-2"></td>
                           <td className="px-3 py-2 pl-10 text-gray-400 text-sm"></td>
                           <td className="px-3 py-2 text-center" data-testid={`service-device-status-${ds.id || idx}`}>
                             {renderStatusBadge(ds.status_name || 'Fără status', ds.status_color || '#8b949e')}
                           </td>
                           <td className="px-3 py-2 text-gray-500 text-sm"></td>
-                          <td className="px-3 py-2 text-gray-400 font-medium text-white" data-testid={`service-device-model-${ds.id || idx}`}>{ds.model}</td>
+                          <td className="px-3 py-2 font-medium text-white" data-testid={`service-device-model-${ds.id || idx}`}>{ds.model}</td>
                           <td className="px-3 py-2 text-left max-w-xs" data-testid={`service-device-ai-link-${ds.id || idx}`}>
                             {fullDeviceStatus?.ai_discussion_link ? (
                               <a
@@ -303,6 +408,35 @@ export function ClientList({
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Custom Confirmation Modal */}
+      {confirmModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900/95 backdrop-blur-xl p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="h-10 w-10 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 text-lg">
+                ⚠️
+              </div>
+              <h3 className="text-xl font-bold text-white">{confirmModal.title}</h3>
+            </div>
+            <p className="text-gray-300 mb-6 text-sm leading-relaxed">{confirmModal.message}</p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+                className="flex-1 rounded-xl bg-gray-800 px-4 py-3 text-white font-medium hover:bg-gray-700 transition-colors"
+              >
+                Anulează
+              </button>
+              <button
+                onClick={confirmModal.onConfirm}
+                className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-white font-medium hover:bg-red-500 transition-colors shadow-lg shadow-red-600/30"
+              >
+                Confirmă Ștergerea
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
