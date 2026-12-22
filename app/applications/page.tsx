@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Briefcase, Plus, Edit, Trash2, FileText, Upload, Download, Eye, ChevronDown, ChevronUp, Clock, Mail, Phone, Globe, MapPin, Star, Award, Target, TrendingUp, AlertCircle, CheckCircle, XCircle, HelpCircle, Loader2, Filter, Calendar, Building2, File, Paperclip, Search, RotateCcw } from "lucide-react";
 import type { ServiceClientApplication, ServiceApplicationCompany, ServiceApplicationStage, ServiceApplicationSource, CreateClientApplicationInput, UpdateClientApplicationInput, ServiceApplicationDocument, ApplicationStats, CreateApplicationDocumentInput } from "@/lib/service/types";
 import {
@@ -42,6 +42,7 @@ function AdminApplicationsPageContent() {
   const [stats, setStats] = useState<ApplicationStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
+  const companiesRevision = useRef(0);
 
   // Filters
   const [filterStage, setFilterStage] = useState<string>("all");
@@ -65,6 +66,7 @@ function AdminApplicationsPageContent() {
   const [editingCompany, setEditingCompany] = useState<ServiceApplicationCompany | null>(null);
 
   const fetchData = useCallback(async () => {
+    const revisionAtStart = companiesRevision.current;
     setLoading(true);
     try {
       const [appsData, clientsData, companiesData, stagesData, sourcesData] = await Promise.all([
@@ -77,7 +79,9 @@ function AdminApplicationsPageContent() {
 
       setApplications(appsData || []);
       setClients((clientsData || []).map(c => ({ id: c.id, name: c.name })));
-      setCompanies(companiesData || []);
+      if (companiesRevision.current === revisionAtStart) {
+        setCompanies(companiesData || []);
+      }
       setStages(stagesData || []);
       setSources(sourcesData || []);
     } catch (err) {
@@ -162,6 +166,7 @@ function AdminApplicationsPageContent() {
   const handleCreateCompany = async (data: { name: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
     try {
       const companyId = await createApplicationCompany(data);
+      companiesRevision.current += 1;
       const newCompany = await listApplicationCompanies().then(comps => comps.find(c => c.id === companyId));
       if (newCompany) {
         setCompanies(prev => [newCompany, ...prev]);
@@ -177,6 +182,7 @@ function AdminApplicationsPageContent() {
   const handleUpdateCompany = async (id: string, data: { name?: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
     try {
       await updateApplicationCompany(id, data);
+      companiesRevision.current += 1;
       setCompanies(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
       setShowCompanyForm(false);
       setEditingCompany(null);
@@ -189,6 +195,7 @@ function AdminApplicationsPageContent() {
   const handleDeleteCompany = async (id: string) => {
     try {
       await deleteApplicationCompany(id);
+      companiesRevision.current += 1;
       setCompanies(prev => prev.filter(c => c.id !== id));
     } catch (err) {
       console.error("Failed to delete company:", err);
@@ -618,7 +625,10 @@ function AdminApplicationsPageContent() {
               clientId={editingApplication?.client_id || clients[0]?.id || ""}
               onSubmit={handleSubmitForm}
               onCancel={() => { setShowForm(false); setEditingApplication(null); }}
-              onCompanyCreated={(newCompany) => setCompanies(prev => [newCompany, ...prev])}
+              onCompanyCreated={(newCompany) => {
+                companiesRevision.current += 1;
+                setCompanies(prev => [newCompany, ...prev]);
+              }}
             />
           </div>
         </div>
