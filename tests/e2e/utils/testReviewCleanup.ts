@@ -26,7 +26,7 @@ export async function cleanupReviewsByEmail(email: string) {
   const { error } = await supabase
     .from("reviews")
     .delete()
-    .eq("email", email);
+    .ilike("email", email);
 
   if (error) {
     throw new Error(`Failed to cleanup test reviews by email: ${error.message}`);

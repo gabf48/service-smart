@@ -277,6 +277,7 @@ function ServicePageContent() {
           onClientSelect={handleClientSelect}
           onClientStatusChange={handleClientStatusChange}
           onClientDelete={handleClientDelete}
+          onClientsBulkDeleted={fetchClients}
         />
       </div>
 

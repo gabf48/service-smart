@@ -12,8 +12,8 @@ export function AdminReviewToast({
   if (!text) return null;
 
   return (
-    <div className="fixed right-4 top-20 z-[120] w-full max-w-sm">
-      <div className="rounded-2xl border border-emerald-500/30 bg-gray-950/95 p-4 shadow-2xl backdrop-blur-md">
+    <div className="pointer-events-none fixed right-4 top-20 z-[120] w-full max-w-sm">
+      <div className="pointer-events-auto rounded-2xl border border-emerald-500/30 bg-gray-950/95 p-4 shadow-2xl backdrop-blur-md">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-emerald-200">

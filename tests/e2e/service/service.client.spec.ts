@@ -52,10 +52,14 @@ test.describe.serial("Service - Client CRUD (no pre-existing client)", () => {
     await waitForVisible(page.getByText(searchName), 10000);
 
     // Search for the client
-    await fillWithRetry(page.getByTestId("service-search-input"), "PW Search Client");
+    await fillWithRetry(page.getByTestId("service-search-input"), searchName);
 
-    // Wait for filtered results
-    await waitForVisible(page.getByText(searchName), 5000);
+    const rows = page.locator("tbody tr[data-testid^='service-client-row-']");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(searchName);
+
+    await fillWithRetry(page.getByTestId("service-search-input"), "PW No Matching Client");
+    await expect(rows).toHaveCount(0);
   });
 
   test("@service admin can filter by status", async ({ page }) => {
@@ -122,15 +126,14 @@ test.describe.serial("Service - Client CRUD (no pre-existing client)", () => {
 
     await expect(page.getByText(deleteName)).toBeVisible({ timeout: 5000 });
 
-    // Set up dialog handler before clicking
-    page.on("dialog", dialog => dialog.accept());
-
     // Click delete button in table row
-    const row = page.locator("tr", { hasText: deleteName });
+    const row = page.getByTestId(/^service-client-row-/).filter({ hasText: deleteName });
     await row.getByTestId(/service-client-delete-/).click();
+    await expect(page.getByRole("heading", { name: "Șterge Client" })).toBeVisible();
+    await page.getByRole("button", { name: "Confirmă Ștergerea" }).click();
 
     // Client should be gone (wait longer for list refresh)
-    await expect(page.getByText(deleteName)).not.toBeVisible({ timeout: 10000 });
+    await expect(row).toHaveCount(0, { timeout: 10000 });
   });
 
   test("@service ESC closes modal when not editing", async ({ page }) => {
