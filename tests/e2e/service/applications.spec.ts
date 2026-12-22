@@ -81,7 +81,7 @@ test.describe.serial("@admin @service applications", () => {
     // Cleanup: șterge compania creată (tabul Companii)
     await page.getByRole("button", { name: /Companii/ }).click();
     const companyRow = page.locator("tr", { hasText: companyName });
-    await expect(companyRow).toBeVisible({ timeout: 5000 });
+    await expect(companyRow).toBeVisible({ timeout: 15000 });
     await companyRow.locator("button[title='Șterge']").click();
     await expect(page.getByTestId("application-delete-modal")).toBeVisible({ timeout: 3000 });
     await page.getByTestId("application-delete-modal-ok").click();

@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 dotenv.config({ path: ".env.playwright" });
 
 const isCI = !!process.env.CI;
+const useWebServer = !isCI || process.env.PLAYWRIGHT_USE_WEB_SERVER === "true";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
 
 // Allow only the staging subdomain; keep production and unknown subdomains blocked.
@@ -44,14 +45,14 @@ export default defineConfig({
     navigationTimeout: 30_000,
   },
 
-  webServer: isCI
-    ? undefined
-    : {
+  webServer: useWebServer
+    ? {
         command: "npm run build && npm run start",
         url: baseURL,
         reuseExistingServer: true,
-        timeout: 120_000,
-      },
+        timeout: isCI ? 300_000 : 120_000,
+      }
+    : undefined,
 
   projects: [
     {
