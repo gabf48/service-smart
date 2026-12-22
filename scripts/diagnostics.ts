@@ -1,7 +1,7 @@
 /**
  * Site diagnostics for GitHub Actions (manual/scheduled runs).
  *
- * Checks, per environment (production and/or staging):
+ * Checks staging only:
  *  - HTTP reachability of the key public routes
  *  - the deployed build version (APP_VERSION badge)
  *  - exactly one H1 per public page, with no duplicate heading texts
@@ -18,9 +18,8 @@
  * are reported as warnings and never fail the job.
  *
  * Usage:
- *   npx tsx scripts/diagnostics.ts [--env=production|staging|both]
+ *   npx tsx scripts/diagnostics.ts --env=staging
  * Env vars:
- *   DIAG_PRODUCTION_URL  (default https://service-smart.ro)
  *   DIAG_STAGING_URL     (default https://stg.service-smart.ro)
  */
 import { chromium, type Browser } from "playwright-core";
@@ -30,12 +29,14 @@ import { ADAPTER_SHOPS } from "../lib/cauta-componente/shops";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
-type EnvName = "production" | "staging";
+type EnvName = "staging";
 
 const ENV_URLS: Record<EnvName, string> = {
-  production: process.env.DIAG_PRODUCTION_URL || "https://service-smart.ro",
   staging: process.env.DIAG_STAGING_URL || "https://stg.service-smart.ro",
 };
+if (new URL(ENV_URLS.staging).hostname.toLowerCase() !== "stg.service-smart.ro") {
+  throw new Error("SAFETY ERROR: Site diagnostics may target staging only.");
+}
 
 const ROUTES = [
   "/home",
@@ -204,12 +205,10 @@ function verdict(r: EnvReport): { ok: boolean; detail: string; fatal: boolean } 
 
 async function main() {
   const arg = process.argv.find((a) => a.startsWith("--env="))?.split("=")[1];
-  const envs: Record<string, EnvName[]> = {
-    production: ["production"],
-    staging: ["staging"],
-    both: ["production", "staging"],
-  };
-  const selected = envs[arg ?? "both"] ?? ["production", "staging"];
+  if (arg && arg !== "staging") {
+    throw new Error("SAFETY ERROR: Site diagnostics may target staging only.");
+  }
+  const selected: EnvName[] = ["staging"];
 
   const browser = await chromium.launch();
   const lines: string[] = [
