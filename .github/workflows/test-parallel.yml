@@ -86,6 +86,7 @@ jobs:
           name: playwright-auth-state
           path: tests/e2e/.auth/
           retention-days: 1
+          include-hidden-files: true
 
   test:
     name: E2E Tests
