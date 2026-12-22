@@ -36,7 +36,7 @@ test.describe.serial("Service - Table Sorting", () => {
     const values: string[] = [];
     const count = await rows.count();
     for (let i = 0; i < count; i++) {
-      const cell = rows.nth(i).locator("td").nth(columnIndex);
+      const cell = rows.nth(i).locator("td").nth(columnIndex + 1);
       values.push((await cell.textContent())?.trim() || "");
     }
     return values;
@@ -74,10 +74,13 @@ test.describe.serial("Service - Table Sorting", () => {
     await expect(header).toContainText("↑");
 
     const statuses = await getColumnValues(page, 1);
-    // Just verify the data changed order after sort (not checking exact sort order due to locale differences)
-    // and that we have the expected status values present
     expect(statuses.length).toBeGreaterThan(0);
-    expect(statuses.some(s => s.includes("Fără status") || s.includes("Finalizat") || s.includes("Așteaptă"))).toBe(true);
+    const sortedStatuses = [...statuses].sort((a, b) => {
+      const left = a.toLowerCase();
+      const right = b.toLowerCase();
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    expect(statuses).toEqual(sortedStatuses);
   });
 
   test("@service sorting by Telefon", async ({ page }) => {

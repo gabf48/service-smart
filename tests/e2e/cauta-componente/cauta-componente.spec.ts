@@ -71,6 +71,7 @@ test.describe("Caută componente (admin)", () => {
     // Admin nav items live in a hover dropdown
     await page.getByRole("button", { name: /Admin/ }).hover();
     await expect(page.getByTestId("cauta-componente-nav-link")).toBeVisible();
+    await page.mouse.move(0, 0);
 
     await page.getByTestId("cauta-componente-input").fill("memorie DDR4");
     await page.getByTestId("cauta-componente-submit").click();

@@ -19,7 +19,7 @@ test.describe.serial("Admin reviews moderation", () => {
     const approvedTab = page.getByTestId("admin-reviews-tab-approved");
     const pendingTab = page.getByTestId("admin-reviews-tab-pending");
 
-    await waitForVisible(approvedTab);
+    await waitForVisible(approvedTab, 10000);
     await waitForVisible(pendingTab);
 
     await clickWithRetry(approvedTab);

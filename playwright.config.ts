@@ -24,8 +24,8 @@ export default defineConfig({
 
   retries: isCI ? 1 : 0,
 
-  // Use 4 workers on CI for parallel execution, auto (CPU-based) locally
-  workers: isCI ? 4 : undefined,
+  // The E2E suite shares Supabase auth state, which is not safe across workers.
+  workers: 1,
 
   reporter: isCI
     ? [["github"], ["html", { open: "never" }]]
@@ -61,10 +61,10 @@ export default defineConfig({
     },
     {
       name: "chromium",
+      dependencies: ["setup-admin", "setup-user"],
       use: {
         ...devices["Desktop Chrome"],
       },
-      // Dependencies removed: auth setup runs as separate workflow step
       testIgnore: [/.*auth\.setup\.ts/, /.*user\.setup\.ts/],
     },
   ],

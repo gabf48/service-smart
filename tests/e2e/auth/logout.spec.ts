@@ -4,13 +4,8 @@ import { test as adminTest } from "../service/service.fixture";
 import { test as userTest } from "../reviews/user.fixture";
 import { getAdminCredentials, getUserCredentials } from "../setup/authEnv";
 
-// IMPORTANT: the "logout works" tests must NOT use the shared fixture
-// sessions (tests/e2e/.auth/admin.json / user.json). AuthContext.logout()
-// calls supabase.auth.signOut() with GLOBAL scope, which invalidates every
-// session of that account server-side — including the one stored in the
-// shared storageState files. That would kill the session for all subsequent
-// tests in the suite. Instead they log in fresh, through the UI, in an
-// isolated browser context and throw that session away.
+// Run logout flows in fresh browser contexts so they cannot alter the
+// pre-generated auth state used by other specs.
 async function expectLogoutWorksInIsolatedContext(
   browser: Browser,
   creds: { email: string; password: string },
@@ -121,16 +116,23 @@ adminTest.describe("auth buttons (logged-in admin)", () => {
 userTest.describe("auth buttons (logged-in user)", () => {
   userTest(
     "@regression @user logged-in user sees logout button, not login",
-    async ({ page }) => {
-      await page.goto("/home");
+    async ({ browser }) => {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        const credentials = getUserCredentials();
+        await page.goto("/login");
+        await page.getByTestId("login-input-email").fill(credentials.email);
+        await page.getByTestId("login-input-password").fill(credentials.password);
+        await page.getByTestId("login-submit").click();
 
-      // Should see logout button
-      const logout = page.getByTestId("logout-button");
-      await expect(logout).toBeVisible();
-      await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
-
-      // Should NOT see login button
-      await expect(page.getByTestId("login-button")).toHaveCount(0);
+        const logout = page.getByTestId("logout-button");
+        await expect(logout).toBeVisible({ timeout: 30000 });
+        await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
+        await expect(page.getByTestId("login-button")).toHaveCount(0);
+      } finally {
+        await context.close();
+      }
     },
   );
 

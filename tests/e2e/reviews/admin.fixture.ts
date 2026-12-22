@@ -1,27 +1,16 @@
 import { test as base, expect } from "@playwright/test";
 import path from "path";
-import fs from "fs";
 import type { Page } from "@playwright/test";
+import { readSupabaseSession } from "../utils/authState";
 
-// Load the auth file to get the Supabase session
 const authFilePath = path.resolve("tests/e2e/.auth/admin.json");
-let supabaseSession: any = null;
-if (fs.existsSync(authFilePath)) {
-  try {
-    const authData = JSON.parse(fs.readFileSync(authFilePath, "utf-8"));
-    supabaseSession = authData.supabaseSession;
-    console.log("[admin.fixture] Loaded supabaseSession:", supabaseSession ? "YES" : "NO");
-  } catch {
-    // Ignore errors
-  }
-}
 
 export const test = base.extend({
   storageState: authFilePath,
 
-  // Restore Supabase session after each navigation
   page: async ({ page }, use) => {
-    // Wrapper to restore session after navigation
+    const supabaseSession = readSupabaseSession(authFilePath);
+    console.log("[admin.fixture] Loaded supabaseSession: YES");
     const originalGoto = page.goto.bind(page);
     const wrappedGoto: typeof page.goto = async (url: string, options?: Parameters<typeof page.goto>[1]) => {
       const result = await originalGoto(url, options);

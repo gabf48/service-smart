@@ -11,7 +11,7 @@ import { transformClientListItem, transformClientDetail } from './transformers';
 // ============================================================================
 
 export async function listClients(filters: ClientFilters = {}): Promise<ClientListItem[]> {
-  let query = serviceSupabase
+  const query = serviceSupabase
     .from('service_clients')
     .select(`
       *,
@@ -22,15 +22,18 @@ export async function listClients(filters: ClientFilters = {}): Promise<ClientLi
     `)
     .order('created_at', { ascending: false });
 
-  if (filters.search) {
-    const search = filters.search.toLowerCase();
-    query = query.or(`name.ilike.%${search}%,phone.ilike.%${search}%,devices.model.ilike.%${search}%`);
-  }
-
   const { data, error } = await query;
   if (error) throw new Error(error.message);
 
-  return (data || []).map(transformClientListItem);
+  const clients = (data || []).map(transformClientListItem);
+  const search = filters.search?.trim().toLowerCase();
+  if (!search) return clients;
+
+  return clients.filter((client) =>
+    client.name.toLowerCase().includes(search) ||
+    client.phone.toLowerCase().includes(search) ||
+    client.devices.toLowerCase().includes(search)
+  );
 }
 
 export async function listClientsOptimized(filters: ClientFilters = {}): Promise<ClientListItem[]> {
