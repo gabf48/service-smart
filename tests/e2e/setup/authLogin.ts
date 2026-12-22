@@ -96,21 +96,17 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
       return { _debug: 'no __supabase' };
     });
 
-    console.log(`${label}: [Node] Poll result:`, JSON.stringify(sessionData));
-    process.stdout.write(`${label}: [Node] Poll result: ${JSON.stringify(sessionData)}\n`);
-
     if (sessionData && sessionData.access_token && sessionData.refresh_token && sessionData.user) {
       console.log(`${label}: [Node] Captured supabaseSession: YES`);
-      process.stdout.write(`${label}: [Node] Captured supabaseSession: YES\n`);
       return sessionData;
     }
 
     // Log debug info every 10 seconds
     if (Date.now() - lastLogTime > 10000) {
-      console.log(`${label}: [Node] Session poll debug:`, JSON.stringify(sessionData));
+      console.log(`${label}: [Node] Session poll state:`, sessionData?._debug ?? "unavailable");
       // Also check browser cookies
       const cookies = await page.context().cookies();
-      console.log(`${label}: [Node] Browser cookies:`, cookies.map(c => `${c.name}=${c.value.slice(0, 20)}...`).join(", "));
+      console.log(`${label}: [Node] Browser cookie names:`, cookies.map(c => c.name).join(", "));
       lastLogTime = Date.now();
     }
 
@@ -136,7 +132,7 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
 
   // Final cookie check
   const cookies = await page.context().cookies();
-  console.error(`${label}: [Node] Final browser cookies:`, cookies.map(c => `${c.name}=${c.value.slice(0, 20)}...`).join(", "));
+  console.error(`${label}: [Node] Final browser cookie names:`, cookies.map(c => c.name).join(", "));
 
   throw new Error(`Timeout waiting for Supabase session (${timeout}ms)`);
 }

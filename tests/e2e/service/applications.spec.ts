@@ -13,11 +13,11 @@ test.describe.serial("@admin @service applications", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/applications");
-    await page.waitForLoadState("networkidle");
     test.skip(
       !page.url().includes("/applications"),
       "Contul de test nu are acces la pagina Aplicații (admin_menu_access)"
     );
+    await expect(page.getByRole("heading", { name: /Aplicații Job - Admin/ })).toBeVisible();
   });
 
   test("create → edit (auto-close) → delete", async ({ page }) => {
@@ -34,6 +34,8 @@ test.describe.serial("@admin @service applications", () => {
     await modal.getByPlaceholder("Nume companie").fill(companyName);
     await modal.locator("button.bg-green-600").click();
     await expect(modal.locator("select").first()).not.toHaveValue("__new__", { timeout: 10000 });
+
+    await modal.locator("select").nth(1).selectOption({ label: "Aplicat" });
 
     // Poziție (singurul input text din modal)
     await modal.locator("form input[type='text'], form input:not([type])").first().fill(positionTitle);

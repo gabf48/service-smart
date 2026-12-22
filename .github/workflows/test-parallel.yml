@@ -1,12 +1,8 @@
 name: E2E Tests Parallel (PR)
 
-# Runs E2E tests in parallel (4 shards) on PRs to stg/main
-# Uses Playwright sharding for distributed test execution
+# Runs the E2E suite on PRs to stg/main.
 #
-# Auth setup runs ONCE in a dedicated job (auth-setup) and its storageState
-# files are shared with every shard via an artifact. Previously each shard
-# waited on a polling loop for files that only existed on shard 1's runner,
-# so shards 2-4 always timed out.
+# Auth state is shared, so the suite runs as one shard and one Playwright worker.
 
 on:
   pull_request:
@@ -92,14 +88,14 @@ jobs:
           retention-days: 1
 
   test:
-    name: E2E Tests (shard ${{ matrix.shard }}/4)
+    name: E2E Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: auth-setup
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1]
 
     steps:
       - name: Checkout code
@@ -141,9 +137,9 @@ jobs:
       - name: Run tests (sharded)
         run: |
           if [ "${{ github.event.inputs.suite }}" = "all" ]; then
-            npx playwright test --shard=${{ matrix.shard }}/4
+            npx playwright test --no-deps --shard=1/1
           else
-            npx playwright test --grep "@${{ github.event.inputs.suite }}" --shard=${{ matrix.shard }}/4
+            npx playwright test --no-deps --grep "@${{ github.event.inputs.suite }}" --shard=1/1
           fi
         env:
           PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}

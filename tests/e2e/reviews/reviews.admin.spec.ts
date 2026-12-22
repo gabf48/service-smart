@@ -43,14 +43,11 @@ test.describe.serial("Admin reviews moderation", () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
+    await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     // Search for the review by its unique comment to find it across pagination
     await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
@@ -63,8 +60,6 @@ test.describe.serial("Admin reviews moderation", () => {
     await waitForVisible(page.getByTestId("admin-reviews-toast"));
 
     await clickWithRetry(page.getByTestId("admin-reviews-tab-approved"));
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const approvedCard = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
@@ -90,14 +85,11 @@ test.describe.serial("Admin reviews moderation", () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
+    await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     // Search for the review by its unique comment to find it across pagination
     await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
@@ -133,14 +125,11 @@ test.describe.serial("Admin reviews moderation", () => {
     await guestContext.close();
 
     await page.goto("/dashboard/admin/reviews");
+    await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     // Search for the review by its unique comment to find it across pagination
     await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
-    await waitForNetworkIdle(page);
-    await waitForTableData(page, '[data-testid="admin-review-card"]');
 
     const card = page.getByTestId("admin-review-card").filter({
       hasText: reviewComment,
@@ -221,14 +210,11 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
   await guestContext.close();
 
   await page.goto("/dashboard/admin/reviews");
+  await waitForVisible(page.getByTestId("admin-reviews-page"));
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
-  await waitForNetworkIdle(page);
-  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   // Search for the review by its unique comment to find it across pagination
   await fillWithRetry(page.getByTestId("admin-reviews-search"), reviewComment);
-  await waitForNetworkIdle(page);
-  await waitForTableData(page, '[data-testid="admin-review-card"]');
 
   const card = page.getByTestId("admin-review-card").filter({
     hasText: reviewComment,

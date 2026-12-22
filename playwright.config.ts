@@ -6,8 +6,11 @@ dotenv.config({ path: ".env.playwright" });
 const isCI = !!process.env.CI;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
 
-// Safety check: Never allow running E2E tests against live/production domains
-if (baseURL.includes("service-smart.ro") && !baseURL.includes("localhost") && !baseURL.includes("127.0.0.1")) {
+// Allow only the staging subdomain; keep production and unknown subdomains blocked.
+const hostname = new URL(baseURL).hostname.toLowerCase();
+const isServiceSmartDomain =
+  hostname === "service-smart.ro" || hostname.endsWith(".service-smart.ro");
+if (isServiceSmartDomain && hostname !== "stg.service-smart.ro") {
   throw new Error("❌ SAFETY ERROR: Playwright tests are strictly prohibited from running against live production (service-smart.ro)!");
 }
 

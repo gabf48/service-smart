@@ -166,7 +166,8 @@ test.describe.serial("Service - Photos", () => {
     const openUploadForm = async () => {
       const uploadToggle = page.getByTestId("service-photos-upload-toggle");
       const uploadForm = page.getByTestId("service-photos-upload-form");
-      if (await uploadToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (!(await uploadForm.isVisible().catch(() => false)) &&
+          await uploadToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
         await uploadToggle.click();
       }
       await expect(uploadForm).toBeVisible({ timeout: 5000 });
@@ -209,6 +210,7 @@ test.describe.serial("Service - Photos", () => {
       );
       // The dropdown option label includes "📱 " prefix
       await deviceSelect.selectOption({ label: `📱 ${device2}` });
+      await openUploadForm();
       const fileInput = page.getByTestId("service-photos-file-input");
       await fileInput.setInputFiles(testImagePath);
       await page.getByTestId("service-photos-submit-btn").click();

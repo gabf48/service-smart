@@ -199,13 +199,9 @@ test.describe.serial("Service - Table Sorting", () => {
 test.describe.serial("Service - Sorting with Filters", () => {
   const getMainClientNames = async (page: Page): Promise<string[]> => {
     const rows = page.locator("tbody tr[data-testid^='service-client-row-']").filter({ hasNotText: "▶" });
-    const names: string[] = [];
-    const count = await rows.count();
-    for (let i = 0; i < count; i++) {
-      const cell = rows.nth(i).locator("td").first();
-      names.push((await cell.textContent())?.trim() || "");
-    }
-    return names;
+    return rows.evaluateAll((elements) =>
+      elements.map((row) => row.querySelectorAll("td")[1]?.textContent?.trim() ?? "")
+    );
   };
 
   test("@service sorting works combined with search filter", async ({ page }) => {
@@ -218,9 +214,12 @@ test.describe.serial("Service - Sorting with Filters", () => {
     // Sort by name (first click on different column = asc)
     await clickWithRetry(page.locator("th", { hasText: "Client" }).first());
 
+    await expect.poll(async () => {
+      const names = await getMainClientNames(page);
+      return names.length > 0 && names.every((name) => name.includes("Alpha"));
+    }).toBe(true);
     const names = await getMainClientNames(page);
-    const filteredNames = names.filter(n => n.includes("Alpha"));
-    expect(filteredNames).toEqual([...filteredNames].sort((a, b) => a.localeCompare(b)));
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
   test("@service sorting works combined with status filter", async ({ page }) => {

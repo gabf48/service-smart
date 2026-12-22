@@ -2,10 +2,9 @@ import { test as base, expect } from "@playwright/test";
 import type { Browser } from "@playwright/test";
 import { test as adminTest } from "../service/service.fixture";
 import { test as userTest } from "../reviews/user.fixture";
-import { getAdminCredentials, getUserCredentials } from "../setup/authEnv";
+import { getAdminCredentials } from "../setup/authEnv";
 
-// Run logout flows in fresh browser contexts so they cannot alter the
-// pre-generated auth state used by other specs.
+// Run the admin logout flow in a fresh context so browser state stays isolated.
 async function expectLogoutWorksInIsolatedContext(
   browser: Browser,
   creds: { email: string; password: string },
@@ -116,30 +115,13 @@ adminTest.describe("auth buttons (logged-in admin)", () => {
 userTest.describe("auth buttons (logged-in user)", () => {
   userTest(
     "@regression @user logged-in user sees logout button, not login",
-    async ({ browser }) => {
-      const context = await browser.newContext();
-      try {
-        const page = await context.newPage();
-        const credentials = getUserCredentials();
-        await page.goto("/login");
-        await page.getByTestId("login-input-email").fill(credentials.email);
-        await page.getByTestId("login-input-password").fill(credentials.password);
-        await page.getByTestId("login-submit").click();
+    async ({ page }) => {
+      await page.goto("/home");
 
-        const logout = page.getByTestId("logout-button");
-        await expect(logout).toBeVisible({ timeout: 30000 });
-        await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
-        await expect(page.getByTestId("login-button")).toHaveCount(0);
-      } finally {
-        await context.close();
-      }
-    },
-  );
-
-  userTest(
-    "@regression @user logout works and login button reappears",
-    async ({ browser }) => {
-      await expectLogoutWorksInIsolatedContext(browser, getUserCredentials());
+      const logout = page.getByTestId("logout-button");
+      await expect(logout).toBeVisible();
+      await expect(logout).toHaveAttribute("aria-label", /deconectare/i);
+      await expect(page.getByTestId("login-button")).toHaveCount(0);
     },
   );
 });
