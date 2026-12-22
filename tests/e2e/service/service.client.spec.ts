@@ -52,7 +52,7 @@ test.describe.serial("Service - Client CRUD (no pre-existing client)", () => {
     await waitForVisible(page.getByText(searchName), 10000);
 
     // Search for the client
-    await fillWithRetry(page.getByTestId("service-search-input"), "PW Search Client");
+    await fillWithRetry(page.getByTestId("service-search-input"), searchName);
 
     const rows = page.locator("tbody tr[data-testid^='service-client-row-']");
     await expect(rows).toHaveCount(1);
