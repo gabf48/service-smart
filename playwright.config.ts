@@ -7,12 +7,18 @@ const isCI = !!process.env.CI;
 const useWebServer = !isCI || process.env.PLAYWRIGHT_USE_WEB_SERVER === "true";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
 
-// Allow only the staging subdomain; keep production and unknown subdomains blocked.
+// Browser tests may run locally or on staging, never on production or unknown hosts.
 const hostname = new URL(baseURL).hostname.toLowerCase();
-const isServiceSmartDomain =
-  hostname === "service-smart.ro" || hostname.endsWith(".service-smart.ro");
-if (isServiceSmartDomain && hostname !== "stg.service-smart.ro") {
-  throw new Error("❌ SAFETY ERROR: Playwright tests are strictly prohibited from running against live production (service-smart.ro)!");
+const allowedTestHosts = new Set([
+  "localhost",
+  "127.0.0.1",
+  "[::1]",
+  "stg.service-smart.ro",
+]);
+if (!allowedTestHosts.has(hostname)) {
+  throw new Error(
+    "SAFETY ERROR: Playwright tests may target only localhost or staging; production is prohibited."
+  );
 }
 
 export default defineConfig({
