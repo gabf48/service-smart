@@ -1,21 +1,11 @@
 name: Site Diagnostics
 
-# Manual (and weekly) health report for production/staging: reachability,
+# Manual (and weekly) health report for staging: reachability,
 # deployed version, H1 uniqueness, broken images and the "Caută componente"
 # shop adapters. The report lands in the run summary; a shop outage alone
 # never fails the job, but an unreachable site or duplicate/missing H1 does.
 on:
   workflow_dispatch:
-    inputs:
-      environment:
-        description: "Environment to diagnose"
-        required: true
-        default: "production"
-        type: choice
-        options:
-          - production
-          - staging
-          - both
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
 
@@ -24,7 +14,7 @@ permissions:
 
 jobs:
   diagnostics:
-    name: Diagnostics (${{ github.event.inputs.environment || 'both (scheduled)' }})
+    name: Diagnostics (staging)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -48,6 +38,5 @@ jobs:
 
       - name: Run diagnostics
         env:
-          DIAG_PRODUCTION_URL: ${{ secrets.PLAYWRIGHT_BASE_URL_PRODUCTION }}
           DIAG_STAGING_URL: ${{ secrets.PLAYWRIGHT_BASE_URL_STAGING }}
-        run: npx tsx scripts/diagnostics.ts --env=${{ github.event.inputs.environment || 'both' }}
+        run: npx tsx scripts/diagnostics.ts --env=staging

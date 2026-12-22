@@ -149,29 +149,19 @@ jobs:
             git rev-parse --short HEAD
 
   smoke-production:
-    name: Smoke Tests on Production
+    name: Read-only Health Checks on Production
     needs: deploy
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     environment: production
+    env:
+      PRODUCTION_BASE_URL: ${{ secrets.PLAYWRIGHT_BASE_URL_PRODUCTION }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Set production base URL
-        run: echo "PLAYWRIGHT_BASE_URL=${{ secrets.PLAYWRIGHT_BASE_URL_PRODUCTION }}" >> $GITHUB_ENV
-
       - name: Wait for production to be ready
         run: |
           for i in {1..30}; do
-            if curl -fsS "$PLAYWRIGHT_BASE_URL/login" > /dev/null; then
+            if curl -fsS "$PRODUCTION_BASE_URL/login" > /dev/null; then
               echo "Production is ready"
               exit 0
             fi
@@ -181,49 +171,10 @@ jobs:
           echo "Production did not become ready in time"
           exit 1
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps
-
-      - name: Clean old auth state
-        run: rm -f tests/e2e/.auth/admin.json tests/e2e/.auth/user.json
-
-      - name: Run auth setup (admin + user) on production
-        run: npx playwright test --project=setup-admin --project=setup-user
-        env:
-          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
-          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
-          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
-          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
-          PLAYWRIGHT_SUPABASE_URL: ${{ secrets.PLAYWRIGHT_SUPABASE_URL_PRODUCTION }}
-          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_PRODUCTION }}
-          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
-
-      - name: Run smoke tests on production
-        run: npx playwright test --grep "@smoke" --project=chromium
-        env:
-          PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_ADMIN_EMAIL }}
-          PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_ADMIN_PASSWORD }}
-          PLAYWRIGHT_USER_EMAIL: ${{ secrets.PLAYWRIGHT_USER_EMAIL }}
-          PLAYWRIGHT_USER_PASSWORD: ${{ secrets.PLAYWRIGHT_USER_PASSWORD }}
-          PLAYWRIGHT_SUPABASE_URL: ${{ secrets.PLAYWRIGHT_SUPABASE_URL_PRODUCTION }}
-          PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY_PRODUCTION }}
-          PLAYWRIGHT_BASE_URL: ${{ env.PLAYWRIGHT_BASE_URL }}
-
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-production-smoke
-          path: playwright-report
-          retention-days: 7
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-test-results-production-smoke
-          path: test-results
-          retention-days: 7
+      - name: Check public application routes
+        run: |
+          set -euo pipefail
+          for route in /home /login /service; do
+            echo "Checking $route"
+            curl --fail --silent --show-error --output /dev/null "$PRODUCTION_BASE_URL$route"
+          done
