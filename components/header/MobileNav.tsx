@@ -9,10 +9,11 @@ import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds";
+  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management";
   label: string;
   href: string;
   icon: string;
+  adminOnly?: boolean;
 };
 
 const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
@@ -21,6 +22,8 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "admin-users", label: "User Management", href: "/admin/users", icon: "👥" },
   { key: "applications", label: "Aplicații Job", href: "/applications", icon: "💼" },
   { key: "builds", label: "Build-uri", href: "/builds", icon: "📦" },
+  { key: "reviews", label: "Management Review-uri", href: "/management-reviews", icon: "⭐", adminOnly: true },
+  { key: "contact-management", label: "Solicitări de contact", href: "/contact-management", icon: "📩", adminOnly: true },
 ];
 
 export function MobileNav({
@@ -30,13 +33,13 @@ export function MobileNav({
   pathname: string | null;
   onClose: () => void;
 }) {
-  const { adminMenuAccess } = useAuth();
+  const { adminMenuAccess, role } = useAuth();
   const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
   // Shown to anyone granted access from User Management: admins (which get
   // all keys by default via getAdminMenuAccess) and regular users alike.
   const visibleAdminItems = ADMIN_MENU_ITEMS.filter(
-    (item) => adminMenuAccess[item.key] === true
+    (item) => adminMenuAccess[item.key] === true && (!item.adminOnly || role === "admin")
   );
 
   return (

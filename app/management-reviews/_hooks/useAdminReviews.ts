@@ -1,4 +1,4 @@
-// app/dashboard/admin/reviews/_hooks/useAdminReviews.ts
+// app/management-reviews/_hooks/useAdminReviews.ts
 "use client";
 
 import { useState } from "react";

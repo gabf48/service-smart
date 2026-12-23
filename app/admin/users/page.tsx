@@ -6,14 +6,29 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
-type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications" | "builds";
+type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management";
+type AdminMenuGroupKey = "operations" | "moderation" | "administration";
 
-const ADMIN_MENU_OPTIONS: { key: AdminMenuKey; label: string; icon: string }[] = [
-  { key: "service", label: "Service", icon: "🔧" },
-  { key: "cauta-componente", label: "Caută componente", icon: "🔍" },
-  { key: "admin-users", label: "User Management", icon: "👥" },
-  { key: "applications", label: "Aplicații Job", icon: "💼" },
-  { key: "builds", label: "Build-uri", icon: "📦" },
+const ADMIN_MENU_GROUPS: { key: AdminMenuGroupKey; label: string }[] = [
+  { key: "operations", label: "Operațional" },
+  { key: "moderation", label: "Moderare" },
+  { key: "administration", label: "Administrare" },
+];
+
+const ADMIN_MENU_OPTIONS: {
+  key: AdminMenuKey;
+  label: string;
+  icon: string;
+  group: AdminMenuGroupKey;
+  adminOnly?: boolean;
+}[] = [
+  { key: "service", label: "Service", icon: "🔧", group: "operations" },
+  { key: "cauta-componente", label: "Caută componente", icon: "🔍", group: "operations" },
+  { key: "applications", label: "Aplicații Job", icon: "💼", group: "operations" },
+  { key: "builds", label: "Build-uri", icon: "📦", group: "operations" },
+  { key: "reviews", label: "Management Review-uri", icon: "⭐", group: "moderation", adminOnly: true },
+  { key: "contact-management", label: "Solicitări de contact", icon: "📩", group: "operations", adminOnly: true },
+  { key: "admin-users", label: "User Management", icon: "👥", group: "administration" },
 ];
 
 function AdminUsersPageContent() {
@@ -23,6 +38,9 @@ function AdminUsersPageContent() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [editingUser, setEditingUser] = useState<any | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  const [accessManagerOpen, setAccessManagerOpen] = useState(false);
+  const [accessSearch, setAccessSearch] = useState("");
+  const [expandedAccessGroups, setExpandedAccessGroups] = useState<AdminMenuGroupKey[]>(ADMIN_MENU_GROUPS.map(group => group.key));
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
@@ -67,10 +85,19 @@ function AdminUsersPageContent() {
   };
 
   const openEdit = (user: any) => {
-    setEditingUser({ ...user });
+    const access = user.admin_menu_access;
+    const defaultAdminAccess = user.role === "admin" && (!access || Object.keys(access).length === 0)
+      ? Object.fromEntries(ADMIN_MENU_OPTIONS.map(option => [option.key, true]))
+      : Array.isArray(access)
+        ? Object.fromEntries(access.map((key: string) => [key, true]))
+        : access || {};
+    setEditingUser({ ...user, admin_menu_access: defaultAdminAccess });
+    setAccessSearch("");
+    setAccessManagerOpen(false);
   };
 
   const closeEdit = () => {
+    setAccessManagerOpen(false);
     setEditingUser(null);
   };
 
@@ -84,6 +111,27 @@ function AdminUsersPageContent() {
         [key]: !currentAccess[key],
       },
     });
+  };
+
+  const toggleAccessGroup = (options: typeof ADMIN_MENU_OPTIONS) => {
+    if (!editingUser) return;
+    const selectableOptions = options.filter(option => !option.adminOnly || editingUser.role === "admin");
+    if (selectableOptions.length === 0) return;
+
+    const shouldEnable = !selectableOptions.every(option => editingUser.admin_menu_access?.[option.key] === true);
+    const adminMenuAccess = { ...editingUser.admin_menu_access };
+    selectableOptions.forEach(option => {
+      adminMenuAccess[option.key] = shouldEnable;
+    });
+    setEditingUser({ ...editingUser, admin_menu_access: adminMenuAccess });
+  };
+
+  const toggleAccessGroupExpanded = (groupKey: AdminMenuGroupKey) => {
+    setExpandedAccessGroups(current => (
+      current.includes(groupKey)
+        ? current.filter(key => key !== groupKey)
+        : [...current, groupKey]
+    ));
   };
 
   const handleSave = async () => {
@@ -106,6 +154,16 @@ function AdminUsersPageContent() {
     }
     setEditLoading(false);
   };
+
+  const normalizedAccessSearch = accessSearch.trim().toLowerCase();
+  const visibleAccessGroups = ADMIN_MENU_GROUPS.map(group => ({
+    ...group,
+    options: ADMIN_MENU_OPTIONS.filter(option => (
+      option.group === group.key
+      && (!normalizedAccessSearch || `${option.label} ${option.key}`.toLowerCase().includes(normalizedAccessSearch))
+    )),
+  })).filter(group => group.options.length > 0);
+  const enabledAccessCount = ADMIN_MENU_OPTIONS.filter(option => editingUser?.admin_menu_access?.[option.key] === true).length;
 
   const executeDelete = async (userId: string) => {
     const session = await supabase.auth.getSession();
@@ -358,21 +416,21 @@ function AdminUsersPageContent() {
                 </div>
 
                 {/* Admin Menu Access */}
-                <div>
-                  <label className="block mb-2 text-sm font-medium text-white/70">Acces Meniu Admin</label>
-                  <div className="space-y-2">
-                    {ADMIN_MENU_OPTIONS.map((opt) => (
-                      <label key={opt.key} className="flex items-center gap-3 px-3 py-2 rounded hover:bg-white/5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={editingUser.admin_menu_access?.[opt.key] === true}
-                          onChange={() => toggleMenuAccess(opt.key)}
-                          className="h-4 w-4 rounded border-white/20 bg-white/10 text-blue-500 focus:ring-blue-500"
-                        />
-                        <span className="text-lg">{opt.icon}</span>
-                        <span className="text-white">{opt.label}</span>
-                      </label>
-                    ))}
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-white/70">Acces Meniu Admin</label>
+                      <p className="mt-1 text-xs text-white/50">
+                        {enabledAccessCount} permisiuni active
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAccessManagerOpen(true)}
+                      className="shrink-0 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/20"
+                    >
+                      Gestionează accesul
+                    </button>
                   </div>
                 </div>
               </div>
@@ -392,6 +450,120 @@ function AdminUsersPageContent() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {editingUser && accessManagerOpen && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setAccessManagerOpen(false)}
+          >
+            <section
+              aria-labelledby="admin-access-title"
+              className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-white/10 bg-gray-950 p-6 shadow-2xl"
+              onClick={event => event.stopPropagation()}
+            >
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <div>
+                  <h3 id="admin-access-title" className="text-xl font-bold text-white">Acces Meniu Admin</h3>
+                  <p className="mt-1 text-sm text-white/60">
+                    {editingUser.email} · {enabledAccessCount} permisiuni active
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAccessManagerOpen(false)}
+                  className="rounded-lg bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20"
+                >
+                  Închide
+                </button>
+              </div>
+
+              <input
+                type="search"
+                value={accessSearch}
+                onChange={event => setAccessSearch(event.target.value)}
+                placeholder="Caută o permisiune..."
+                aria-label="Caută o permisiune de meniu"
+                className="mb-4 w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-white/40 focus:border-blue-500 focus:outline-none"
+              />
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                {visibleAccessGroups.map(group => {
+                  const selectableOptions = group.options.filter(option => !option.adminOnly || editingUser.role === "admin");
+                  const selectedCount = group.options.filter(option => editingUser.admin_menu_access?.[option.key] === true).length;
+                  const allSelected = selectableOptions.length > 0
+                    && selectableOptions.every(option => editingUser.admin_menu_access?.[option.key] === true);
+                  const expanded = normalizedAccessSearch.length > 0 || expandedAccessGroups.includes(group.key);
+
+                  return (
+                    <div key={group.key} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                      <div className="flex items-center justify-between gap-3 px-4 py-3">
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => toggleAccessGroupExpanded(group.key)}
+                          disabled={normalizedAccessSearch.length > 0}
+                          className="flex min-w-0 items-center gap-3 text-left disabled:cursor-default"
+                        >
+                          <span className="text-sm font-semibold text-white">{group.label}</span>
+                          <span className="text-xs text-white/50">{selectedCount}/{group.options.length}</span>
+                          <span className="text-xs text-white/60">
+                            {normalizedAccessSearch ? "Rezultate" : expanded ? "Ascunde" : "Arată"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selectableOptions.length === 0}
+                          onClick={() => toggleAccessGroup(selectableOptions)}
+                          className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-blue-300 hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {allSelected ? "Deselectează toate" : normalizedAccessSearch ? "Selectează afișate" : "Selectează toate"}
+                        </button>
+                      </div>
+
+                      {expanded && (
+                        <div className="grid gap-1 border-t border-white/10 p-2 sm:grid-cols-2">
+                          {group.options.map(option => {
+                            const disabled = option.adminOnly === true && editingUser.role !== "admin";
+                            return (
+                              <label
+                                key={option.key}
+                                className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
+                                  disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-white/5"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={editingUser.admin_menu_access?.[option.key] === true}
+                                  onChange={() => toggleMenuAccess(option.key)}
+                                  disabled={disabled}
+                                  className="h-4 w-4 rounded border-white/20 bg-white/10 text-blue-500 focus:ring-blue-500"
+                                />
+                                <span className="text-lg">{option.icon}</span>
+                                <span className="text-sm text-white">
+                                  {option.label}
+                                  {option.adminOnly && <span className="ml-2 text-xs text-white/50">doar admini</span>}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {visibleAccessGroups.length === 0 && (
+                  <p className="rounded-lg border border-white/10 px-4 py-8 text-center text-sm text-white/50">
+                    Nicio permisiune găsită.
+                  </p>
+                )}
+              </div>
+
+              <p className="mt-4 border-t border-white/10 pt-3 text-xs text-white/50">
+                Modificările se aplică după ce salvezi formularul utilizatorului.
+              </p>
+            </section>
           </div>
         )}
 

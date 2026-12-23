@@ -1,4 +1,4 @@
-// app/dashboard/admin/reviews/_types/reviews.ts
+// app/management-reviews/_types/reviews.ts
 
 export type ReviewRow = {
   id: string;

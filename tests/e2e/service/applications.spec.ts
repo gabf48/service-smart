@@ -56,6 +56,15 @@ test.describe.serial("@admin @service applications", () => {
     const row = page.locator("tr", { hasText: positionTitle });
     await expect(row).toBeVisible({ timeout: 5000 });
     await expect(row).toContainText("EUR", { timeout: 3000 });
+    await expect(row.getByText("Aplicat", { exact: true })).toHaveCSS("background-color", "rgb(31, 111, 235)");
+    const rejectionStat = page.locator('[data-testid="application-stats"] > div').filter({ hasText: "Refuzuri" }).locator("p.text-2xl");
+    await expect(rejectionStat).toBeVisible();
+    const initialRejections = Number(await rejectionStat.innerText());
+
+    await row.click();
+    await expect(page.getByRole("heading", { name: "Schimbă stadiul" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Mod editare" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Închide detaliile aplicației" }).click();
 
     // --- EDIT (modalul trebuie să se închidă automat la salvare) ---
     await row.locator("button[title='Editează']").click();
@@ -64,10 +73,12 @@ test.describe.serial("@admin @service applications", () => {
 
     const editedTitle = `${positionTitle}-EDIT`;
     await editModal.locator("form input[type='text'], form input:not([type])").first().fill(editedTitle);
+    await editModal.locator("select").nth(1).selectOption({ label: "Respins de ei" });
     await editModal.getByRole("button", { name: /Salvează modificările/ }).click();
 
     await expect(editModal).toBeHidden({ timeout: 10000 });
     await expect(page.locator("tr", { hasText: editedTitle })).toBeVisible({ timeout: 5000 });
+    await expect(rejectionStat).toHaveText(String(initialRejections + 1), { timeout: 5000 });
 
     // --- DELETE (modal de confirmare, nu confirm nativ) ---
     const editedRow = page.locator("tr", { hasText: editedTitle });
@@ -77,14 +88,18 @@ test.describe.serial("@admin @service applications", () => {
     await deleteModal.getByTestId("application-delete-modal-ok").click();
     await expect(deleteModal).toBeHidden({ timeout: 10000 });
     await expect(page.locator("tr", { hasText: editedTitle })).toBeHidden({ timeout: 5000 });
+    await expect(rejectionStat).toHaveText(String(initialRejections), { timeout: 5000 });
 
     // Cleanup: șterge compania creată (tabul Companii)
     await page.getByRole("button", { name: /Companii/ }).click();
     const companyRow = page.locator("tr", { hasText: companyName });
     await expect(companyRow).toBeVisible({ timeout: 15000 });
-    await companyRow.locator("button[title='Șterge']").click();
-    await expect(page.getByTestId("application-delete-modal")).toBeVisible({ timeout: 3000 });
-    await page.getByTestId("application-delete-modal-ok").click();
-    await expect(page.getByTestId("application-delete-modal")).toBeHidden({ timeout: 10000 });
+    await companyRow.getByRole("checkbox", { name: `Selectează compania ${companyName}` }).check();
+    await page.getByRole("button", { name: /Șterge companiile selectate \(1\)/ }).click();
+    const bulkDeleteModal = page.getByTestId("application-bulk-delete-companies-modal");
+    await expect(bulkDeleteModal).toBeVisible({ timeout: 3000 });
+    await bulkDeleteModal.getByTestId("application-bulk-delete-companies-modal-ok").click();
+    await expect(bulkDeleteModal).toBeHidden({ timeout: 10000 });
+    await expect(companyRow).toBeHidden({ timeout: 5000 });
   });
 });

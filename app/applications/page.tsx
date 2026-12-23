@@ -17,6 +17,9 @@ import {
   createApplicationCompany,
   updateApplicationCompany,
   deleteApplicationCompany,
+  deleteApplicationCompanies,
+  getStageColor as getApplicationStageColor,
+  getStageTextColor as getApplicationStageTextColor,
 } from "@/lib/service/application";
 import { listClients } from "@/lib/service/client";
 import { ServiceApplicationForm } from "@/components/service/ServiceApplicationForm";
@@ -59,11 +62,13 @@ function AdminApplicationsPageContent() {
   const [historyAppId, setHistoryAppId] = useState<string | null>(null);
   const [documentsAppId, setDocumentsAppId] = useState<string | null>(null);
   const [documentsClientId, setDocumentsClientId] = useState<string | null>(null);
-  const [editMode, setEditMode] = useState(true);
 
   // Companies tab state
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompany, setEditingCompany] = useState<ServiceApplicationCompany | null>(null);
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>([]);
+  const [showBulkDeleteCompanies, setShowBulkDeleteCompanies] = useState(false);
+  const [deletingCompanies, setDeletingCompanies] = useState(false);
 
   const fetchData = useCallback(async () => {
     const revisionAtStart = companiesRevision.current;
@@ -203,6 +208,27 @@ function AdminApplicationsPageContent() {
     }
   };
 
+  const confirmBulkDeleteCompanies = async () => {
+    if (selectedDeletableCompanyIds.length === 0 || deletingCompanies) return;
+
+    setDeletingCompanies(true);
+    try {
+      await deleteApplicationCompanies(selectedDeletableCompanyIds);
+      companiesRevision.current += 1;
+      setCompanies(prev => prev.filter(company => !selectedDeletableCompanyIds.includes(company.id)));
+      setSelectedCompanyIds([]);
+      setShowBulkDeleteCompanies(false);
+      if (selectedDeletableCompanyIds.includes(filterCompany)) {
+        setFilterCompany("all");
+      }
+    } catch (err) {
+      console.error("Failed to bulk delete companies:", err);
+      alert(err instanceof Error ? `Nu s-au putut șterge companiile: ${err.message}` : "Nu s-au putut șterge companiile");
+    } finally {
+      setDeletingCompanies(false);
+    }
+  };
+
   const handleSubmitCompanyForm = async (data: { name: string; website?: string; industry?: string; size?: string; location?: string; notes?: string }) => {
     if (editingCompany) {
       await handleUpdateCompany(editingCompany.id, data);
@@ -276,23 +302,21 @@ function AdminApplicationsPageContent() {
     return true;
   });
 
-  const getStageColor = (stage?: ServiceApplicationStage) => {
-    if (!stage) return "bg-gray-500";
-    const colors: Record<string, string> = {
-      green: "bg-green-500",
-      blue: "bg-blue-500",
-      yellow: "bg-yellow-500",
-      orange: "bg-orange-500",
-      red: "bg-red-500",
-      purple: "bg-purple-500",
-    };
-    return colors[stage.color] || "bg-gray-500";
-  };
+  const selectableCompanyIds = companies
+    .filter(company => !applications.some(application => application.company_id === company.id))
+    .map(company => company.id);
+  const selectedDeletableCompanyIds = selectedCompanyIds.filter(id => selectableCompanyIds.includes(id));
 
   const getStageBadge = (stage?: ServiceApplicationStage) => {
     if (!stage) return null;
     return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStageColor(stage).replace("bg-", "bg-")} text-white`}>
+      <span
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+        style={{
+          backgroundColor: getApplicationStageColor(stage),
+          color: getApplicationStageTextColor(stage),
+        }}
+      >
         {stage.name}
       </span>
     );
@@ -361,12 +385,22 @@ function AdminApplicationsPageContent() {
             </button>
           )}
           {activeTab === "companies" && (
-            <button
-              onClick={() => { setEditingCompany(null); setShowCompanyForm(true); }}
-              className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> Companie nouă
-            </button>
+            <div className="flex items-center gap-2">
+              {selectedDeletableCompanyIds.length > 0 && (
+                <button
+                  onClick={() => setShowBulkDeleteCompanies(true)}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" /> Șterge companiile selectate ({selectedDeletableCompanyIds.length})
+                </button>
+              )}
+              <button
+                onClick={() => { setEditingCompany(null); setShowCompanyForm(true); }}
+                className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-medium text-white transition-colors flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" /> Companie nouă
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -474,7 +508,11 @@ function AdminApplicationsPageContent() {
               </thead>
               <tbody className="divide-y divide-gray-800">
                 {filteredApplications.map(app => (
-                  <tr key={app.id} className="hover:bg-gray-800/50 transition-colors cursor-pointer" onClick={() => setSelectedApplication(app)}>
+                  <tr
+                    key={app.id}
+                    className="hover:bg-gray-800/50 transition-colors cursor-pointer"
+                    onClick={() => setSelectedApplication(app)}
+                  >
                     <td className="px-4 py-3">
                       <div className="font-medium text-white truncate max-w-[200px]">{app.company?.name || "—"}</div>
                     </td>
@@ -536,6 +574,16 @@ function AdminApplicationsPageContent() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-gray-700 bg-gray-900/50">
+                      <th className="px-4 py-3 text-left">
+                        <input
+                          type="checkbox"
+                          aria-label="Selectează toate companiile fără aplicații"
+                          checked={selectableCompanyIds.length > 0 && selectedDeletableCompanyIds.length === selectableCompanyIds.length}
+                          onChange={event => setSelectedCompanyIds(event.target.checked ? selectableCompanyIds : [])}
+                          disabled={selectableCompanyIds.length === 0}
+                          className="rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500"
+                        />
+                      </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Nume</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Website</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Industrie</th>
@@ -550,6 +598,21 @@ function AdminApplicationsPageContent() {
                       const appsCount = applications.filter(a => a.company_id === company.id).length;
                       return (
                         <tr key={company.id} className="hover:bg-gray-800/50 transition-colors">
+                          <td className="px-4 py-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Selectează compania ${company.name}`}
+                              checked={selectedDeletableCompanyIds.includes(company.id)}
+                              onChange={event => setSelectedCompanyIds(prev => (
+                                event.target.checked
+                                  ? [...prev, company.id]
+                                  : prev.filter(id => id !== company.id)
+                              ))}
+                              disabled={appsCount > 0}
+                              title={appsCount > 0 ? "Nu poți șterge: are aplicații asociate" : undefined}
+                              className="rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed"
+                            />
+                          </td>
                           <td className="px-4 py-3">
                             <div className="font-medium text-white truncate max-w-[200px]">{company.name}</div>
                           </td>
@@ -646,6 +709,7 @@ function AdminApplicationsPageContent() {
                 </div>
                 <button
                   onClick={() => setSelectedApplication(null)}
+                  aria-label="Închide detaliile aplicației"
                   className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
                 >
                   <XCircle className="w-5 h-5" />
@@ -724,23 +788,6 @@ function AdminApplicationsPageContent() {
                 </div>
               </div>
 
-              {/* Stage Change Buttons */}
-              <div className="border-t border-gray-700 pt-4 mb-4">
-                <h4 className="font-medium text-white mb-3">Schimbă stadiul</h4>
-                <div className="flex flex-wrap gap-2">
-                  {stages.map(stage => (
-                    <button
-                      key={stage.id}
-                      onClick={() => handleStageChange(selectedApplication.id, stage.id)}
-                      disabled={selectedApplication.stage_id === stage.id}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${getStageColor(stage).replace("bg-", "bg-")} text-white ${selectedApplication.stage_id === stage.id ? "opacity-50 cursor-not-allowed" : "hover:opacity-80"}`}
-                    >
-                      {stage.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* History Timeline */}
               <div className="border-t border-gray-700 pt-4 mb-4">
                 <div className="flex items-center justify-between mb-3">
@@ -755,7 +802,7 @@ function AdminApplicationsPageContent() {
                     <Clock className="w-4 h-4" /> Vezi istoric complet
                   </button>
                 </div>
-                <ServiceApplicationHistory applicationId={selectedApplication.id} clientId={selectedApplication.client_id} editMode={editMode} stages={stages} />
+                <ServiceApplicationHistory applicationId={selectedApplication.id} clientId={selectedApplication.client_id} editMode={false} stages={stages} />
               </div>
 
               {/* Documents */}
@@ -798,7 +845,7 @@ function AdminApplicationsPageContent() {
                   <XCircle className="w-5 h-5" />
                 </button>
               </div>
-              <ServiceApplicationHistory applicationId={historyAppId} clientId={applications.find(a => a.id === historyAppId)?.client_id || ""} editMode={editMode} stages={stages} />
+              <ServiceApplicationHistory applicationId={historyAppId} clientId={applications.find(a => a.id === historyAppId)?.client_id || ""} editMode={false} stages={stages} />
             </div>
           </div>
         </div>
@@ -821,7 +868,7 @@ function AdminApplicationsPageContent() {
                   <XCircle className="w-5 h-5" />
                 </button>
               </div>
-              <ServiceApplicationDocumentManager applicationId={documentsAppId} clientId={documentsClientId} editMode={editMode} />
+              <ServiceApplicationDocumentManager applicationId={documentsAppId} clientId={documentsClientId} editMode={false} />
             </div>
           </div>
         </div>
@@ -872,6 +919,21 @@ function AdminApplicationsPageContent() {
         onConfirm={confirmDeleteTarget}
         onCancel={() => { if (!deletingTarget) setDeleteTarget(null); }}
         testId="application-delete-modal"
+      />
+      <DeleteConfirmModal
+        show={showBulkDeleteCompanies}
+        title="Ștergere companii"
+        message={
+          <>
+            Ești sigur că vrei să ștergi permanent {selectedDeletableCompanyIds.length} companii selectate?
+            {" "}Pot fi șterse doar companiile fără aplicații asociate. Acțiunea nu poate fi anulată.
+          </>
+        }
+        confirmLabel={`Șterge ${selectedDeletableCompanyIds.length} companii`}
+        busy={deletingCompanies}
+        onConfirm={confirmBulkDeleteCompanies}
+        onCancel={() => { if (!deletingCompanies) setShowBulkDeleteCompanies(false); }}
+        testId="application-bulk-delete-companies-modal"
       />
     </div>
   );

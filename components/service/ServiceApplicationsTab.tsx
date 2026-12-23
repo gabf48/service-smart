@@ -15,6 +15,8 @@ import {
   setApplicationStage,
   getApplicationWithDetails,
   createApplicationCompany,
+  getStageColor as getApplicationStageColor,
+  getStageTextColor as getApplicationStageTextColor,
 } from "@/lib/service/application";
 import { ServiceApplicationForm } from "./ServiceApplicationForm";
 import { ServiceApplicationHistory } from "./ServiceApplicationHistory";
@@ -140,24 +142,16 @@ export function ServiceApplicationsTab({ client, editMode }: ServiceApplications
       }
     });
 
-  const getStageColor = (stage?: ServiceApplicationStage) => {
-    if (!stage) return "bg-gray-500";
-    switch (stage.color) {
-      case "blue": return "bg-blue-500";
-      case "green": return "bg-green-500";
-      case "yellow": return "bg-yellow-500";
-      case "orange": return "bg-orange-500";
-      case "red": return "bg-red-500";
-      case "purple": return "bg-purple-500";
-      case "gray": return "bg-gray-500";
-      default: return "bg-gray-500";
-    }
-  };
-
   const getStageBadge = (stage?: ServiceApplicationStage) => {
     if (!stage) return null;
     return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStageColor(stage)} text-white`}>
+      <span
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+        style={{
+          backgroundColor: getApplicationStageColor(stage),
+          color: getApplicationStageTextColor(stage),
+        }}
+      >
         {stage.name}
       </span>
     );
@@ -334,7 +328,11 @@ export function ServiceApplicationsTab({ client, editMode }: ServiceApplications
                         key={stage.id}
                         onClick={() => handleStageChange(selectedApplication.id, stage.id)}
                         disabled={selectedApplication.stage_id === stage.id}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${getStageColor(stage).replace("bg-", "bg-")} text-white ${selectedApplication.stage_id === stage.id ? "opacity-50 cursor-not-allowed" : "hover:opacity-80"}`}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${selectedApplication.stage_id === stage.id ? "opacity-50 cursor-not-allowed" : "hover:opacity-80"}`}
+                        style={{
+                          backgroundColor: getApplicationStageColor(stage),
+                          color: getApplicationStageTextColor(stage),
+                        }}
                       >
                         {stage.name}
                       </button>
