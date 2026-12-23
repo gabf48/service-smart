@@ -9,10 +9,11 @@ import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds";
+  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "personal-finances";
   label: string;
   href: string;
   icon: string;
+  adminOnly?: boolean;
 };
 
 const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
@@ -21,6 +22,7 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "admin-users", label: "User Management", href: "/admin/users", icon: "👥" },
   { key: "applications", label: "Aplicații Job", href: "/applications", icon: "💼" },
   { key: "builds", label: "Build-uri", href: "/builds", icon: "📦" },
+  { key: "personal-finances", label: "Finanțe personale", href: "/financiar", icon: "💰", adminOnly: true },
 ];
 
 export function MobileNav({

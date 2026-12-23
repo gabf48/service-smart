@@ -8,6 +8,7 @@ export interface AdminMenuAccess {
   "admin-users"?: boolean;
   applications?: boolean;
   builds?: boolean;
+  "personal-finances"?: boolean;
 }
 
 export async function getUserRole(userId: string): Promise<"admin" | "user"> {
@@ -55,7 +56,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
   // Handle mixed object format (e.g., {0: "service", 1: "cauta-componente", 2: "admin-users", service: true, ...})
   // Extract only valid keys, ignore numeric indices
   if (access && typeof access === "object") {
-    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users", "applications", "builds"];
+    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users", "applications", "builds", "personal-finances"];
     const obj: AdminMenuAccess = {};
     for (const key of validKeys) {
       if (access[key] === true) {
