@@ -61,7 +61,7 @@ export function ServiceApplicationStats({ stats }: ServiceApplicationStatsProps)
     },
     {
       label: "Refuzuri",
-      value: stats.byStage["rejected"] || 0,
+      value: stats.byStage["Respins de ei"] || 0,
       icon: XCircle,
       color: "text-red-400",
       bg: "bg-red-500/10",

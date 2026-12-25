@@ -145,6 +145,10 @@ function getLocalDate() {
   ].join("-");
 }
 
+function parsePositiveAmount(value: string) {
+  return Number(value.trim().replace(",", ".").replace(/[^0-9.]/g, ""));
+}
+
 function newRecurringDraft(): RecurringDraft {
   return {
     title: "",
@@ -370,6 +374,15 @@ export function PersonalFinanceManager() {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [selectedDayDate]);
+
+  useEffect(() => {
+    if (!entryDraft) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !savingEntry) setEntryDraft(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [entryDraft, savingEntry]);
 
   const activities = useMemo(
     () => getFinanceActivities(
@@ -773,9 +786,9 @@ export function PersonalFinanceManager() {
 
   const saveEntry = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!user?.id || !entryDraft) return;
+    if (!user?.id || !entryDraft || savingEntry) return;
 
-    const amount = Number(entryDraft.amount);
+    const amount = parsePositiveAmount(entryDraft.amount);
     if (!entryDraft.title.trim() || !Number.isFinite(amount) || amount <= 0) {
       setError("Completează descrierea și o sumă mai mare decât zero.");
       return;
@@ -797,15 +810,22 @@ export function PersonalFinanceManager() {
         category: entryDraft.category,
         is_planned: entryDraft.is_planned,
     };
-    const result = entryDraft.id
-      ? await supabase
-          .from("personal_finance_entries")
-          .update(entryPayload)
-          .eq("id", entryDraft.id)
-          .eq("user_id", user.id)
-      : await supabase
-          .from("personal_finance_entries")
-          .insert(entryPayload);
+    let result: { error: { message: string } | null };
+    try {
+      result = entryDraft.id
+        ? await supabase
+            .from("personal_finance_entries")
+            .update(entryPayload)
+            .eq("id", entryDraft.id)
+            .eq("user_id", user.id)
+        : await supabase
+            .from("personal_finance_entries")
+            .insert(entryPayload);
+    } catch (saveError) {
+      setSavingEntry(false);
+      setError(saveError instanceof Error ? saveError.message : "Tranzacția nu a putut fi salvată.");
+      return;
+    }
     setSavingEntry(false);
 
     if (result.error) {
@@ -1306,7 +1326,28 @@ export function PersonalFinanceManager() {
         )}
 
         {entryDraft && (
-          <form onSubmit={saveEntry} className="grid gap-4 rounded-2xl border border-white/10 bg-slate-950/70 p-5 md:grid-cols-6">
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !savingEntry) setEntryDraft(null);
+            }}
+          >
+            <form
+              onSubmit={saveEntry}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="finance-entry-title"
+              className="grid max-h-[calc(100vh-1.5rem)] w-full max-w-4xl gap-4 overflow-y-auto rounded-2xl border border-white/10 bg-slate-950 p-5 shadow-2xl md:grid-cols-6"
+            >
+            <div className="md:col-span-6">
+              <h2 id="finance-entry-title" className="text-lg font-bold text-white">
+                {entryDraft.id ? "Editează tranzacția" : "Adaugă tranzacție"}
+              </h2>
+              <p className="mt-1 text-xs text-white/50">
+                {entryDraft.entry_type === "expense" ? "Cheltuială negativă" : "Venit pozitiv"} · suma se introduce fără semn; tipul stabilește semnul.
+              </p>
+            </div>
             <div className="md:col-span-2">
               <label className="mb-1 block text-xs text-white/60">Descriere</label>
               <input required value={entryDraft.title} onChange={(event) => setEntryDraft({ ...entryDraft, title: event.target.value })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm" placeholder="Ex. Cumpărături" />
@@ -1332,7 +1373,19 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Sumă (RON)</label>
-              <input required type="number" min="0.01" step="0.01" value={entryDraft.amount} onChange={(event) => setEntryDraft({ ...entryDraft, amount: event.target.value })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm" />
+              <input
+                required
+                type="text"
+                inputMode="decimal"
+                value={entryDraft.amount}
+                onChange={(event) => setEntryDraft({ ...entryDraft, amount: event.target.value })}
+                className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm"
+                placeholder="Ex. 20"
+                aria-describedby="finance-entry-sign-help"
+              />
+              <span id="finance-entry-sign-help" className="mt-1 block text-[10px] text-white/40">
+                Introdu suma pozitivă; pentru cheltuieli se afișează automat cu minus.
+              </span>
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Data</label>
@@ -1351,7 +1404,8 @@ export function PersonalFinanceManager() {
               </button>
               <button type="button" onClick={() => setEntryDraft(null)} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/10">Anulează</button>
             </div>
-          </form>
+            </form>
+          </div>
         )}
 
         {recurringDraft && (
@@ -1951,15 +2005,19 @@ export function PersonalFinanceManager() {
                         const income = dayActivities.filter((activity) => activity.entry_type === "income").reduce((total, activity) => total + activity.amount, 0);
                         const expense = dayActivities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0);
                         const net = dayActivities.reduce((total, activity) => total + signedAmount(activity), 0);
+                        const isToday = day.date === getLocalDate();
                         return (
                           <button
                             key={day.date}
                             type="button"
                             onClick={() => setSelectedDayDate(day.date)}
-                            className="grid w-full grid-cols-1 gap-3 px-4 py-3 text-left transition hover:bg-cyan-300/[0.045] sm:grid-cols-[minmax(150px,1fr)_repeat(3,minmax(110px,auto))] sm:items-center"
+                            className={`grid w-full grid-cols-1 gap-3 px-4 py-3 text-left transition hover:bg-cyan-300/[0.045] sm:grid-cols-[minmax(150px,1fr)_repeat(3,minmax(110px,auto))] sm:items-center ${isToday ? "border-l-2 border-cyan-300/70 bg-cyan-400/[0.08]" : "border-l-2 border-l-transparent"}`}
                           >
                             <span className="flex items-center justify-between gap-3 sm:block">
-                              <span className="font-medium text-white/90">{formatDate(day.date)}</span>
+                              <span className={`font-medium ${isToday ? "text-cyan-100" : "text-white/90"}`}>
+                                {formatDate(day.date)}
+                                {isToday && <span className="ml-2 rounded-full bg-cyan-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">Azi</span>}
+                              </span>
                               <span className="text-xs text-white/40 sm:mt-1 sm:block">
                                 {dayActivities.length} tranzacții
                               </span>

@@ -7,14 +7,14 @@ import path from "path";
 // raced with parallel workers in other review specs).
 test.describe.serial("Admin reviews moderation", () => {
   test("@smoke @admin admin can open reviews dashboard", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     await waitForVisible(page.getByTestId("admin-reviews-page"));
     await waitForVisible(page.getByTestId("admin-reviews-header"));
   });
 
   test("@regression @admin admin can switch tabs", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     const approvedTab = page.getByTestId("admin-reviews-tab-approved");
     const pendingTab = page.getByTestId("admin-reviews-tab-pending");
@@ -42,7 +42,7 @@ test.describe.serial("Admin reviews moderation", () => {
 
     await guestContext.close();
 
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
     await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
 
@@ -84,7 +84,7 @@ test.describe.serial("Admin reviews moderation", () => {
 
     await guestContext.close();
 
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
     await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
 
@@ -124,7 +124,7 @@ test.describe.serial("Admin reviews moderation", () => {
 
     await guestContext.close();
 
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
     await waitForVisible(page.getByTestId("admin-reviews-page"));
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
 
@@ -148,7 +148,7 @@ test.describe.serial("Admin reviews moderation", () => {
   });
 
   test("@regression @admin admin can filter by rating", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     await page.getByTestId("admin-reviews-rating-filter").selectOption("5");
 
@@ -156,7 +156,7 @@ test.describe.serial("Admin reviews moderation", () => {
   });
 
   test("@regression @admin admin can sort reviews", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     await page.getByTestId("admin-reviews-sort").selectOption("rating_desc");
 
@@ -164,7 +164,7 @@ test.describe.serial("Admin reviews moderation", () => {
   });
 
   test("@regression @admin admin can search reviews", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     await page.getByTestId("admin-reviews-search").fill("PW");
 
@@ -172,7 +172,7 @@ test.describe.serial("Admin reviews moderation", () => {
   });
 
   test("@regression @admin admin can clear search", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     await page.getByTestId("admin-reviews-search").fill("PW");
     await expect(page.getByTestId("admin-reviews-search")).toHaveValue("PW");
@@ -182,7 +182,7 @@ test.describe.serial("Admin reviews moderation", () => {
   });
 
   test("@regression @admin admin can export csv", async ({ page }) => {
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
 
     const downloadPromise = page.waitForEvent("download");
     await page.getByTestId("admin-reviews-export-csv").click();
@@ -209,7 +209,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await waitForVisible(page.getByTestId("admin-reviews-page"));
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
 
@@ -248,7 +248,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
     await guestContext.close();
 
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -289,7 +289,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -333,7 +333,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
     await guestContext.close();
 
-    await page.goto("/dashboard/admin/reviews");
+    await page.goto("/management-reviews");
     await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
     await waitForNetworkIdle(page);
     await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -373,7 +373,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -416,7 +416,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -452,7 +452,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -483,7 +483,7 @@ test("@regression @admin admin can preview attachment", async ({ browser, page }
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -549,7 +549,7 @@ test("@regression @admin admin can select all visible and clear selection", asyn
 
   await guestContext.close();
 
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
   await clickWithRetry(page.getByTestId("admin-reviews-tab-pending"));
   await waitForNetworkIdle(page);
   await waitForTableData(page, '[data-testid="admin-review-card"]');
@@ -572,7 +572,7 @@ test("@regression @admin admin can select all visible and clear selection", asyn
 });
 
 test("@regression @admin admin can reset filters", async ({ page }) => {
-  await page.goto("/dashboard/admin/reviews");
+  await page.goto("/management-reviews");
 
   await page.getByTestId("admin-reviews-search").fill("PW");
   await page.getByTestId("admin-reviews-rating-filter").selectOption("5");

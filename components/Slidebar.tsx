@@ -10,15 +10,12 @@ export default function Sidebar() {
 
   const userMenu = [
     { label: "Istoric", href: "/dashboard/user/history" },
-    { label: "Date personale", href: "/dashboard/user/profile" },
-    { label: "Notificări", href: "/dashboard/user/notifications" },
     { label: "Securitate", href: "/dashboard/user/security" },
   ];
 
   const adminMenu = [
-    { label: "Contact Requests", href: "/dashboard/admin/contact" },
-    { label: "Financiar", href: "/dashboard/admin/financial" },
-    { label: "Reviews", href: "/dashboard/admin/reviews" },
+    { label: "Contact Requests", href: "/contact-management" },
+    { label: "Reviews", href: "/management-reviews" },
   ];
 
   const menuItems = role === "admin" ? adminMenu : userMenu;

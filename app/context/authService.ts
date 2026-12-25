@@ -8,6 +8,8 @@ export interface AdminMenuAccess {
   "admin-users"?: boolean;
   applications?: boolean;
   builds?: boolean;
+  reviews?: boolean;
+  "contact-management"?: boolean;
   "personal-finances"?: boolean;
 }
 
@@ -31,7 +33,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
 
   if (error || !data) return {};
 
-  // If user is admin and admin_menu_access is not set (null/empty), grant all permissions for backwards compatibility
+  // Keep legacy admin access, but leave personal finances opt-in because it contains private data.
   if (data.role === "admin" && (!data.admin_menu_access || Object.keys(data.admin_menu_access).length === 0)) {
     return {
       service: true,
@@ -39,6 +41,8 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
       "admin-users": true,
       applications: true,
       builds: true,
+      reviews: true,
+      "contact-management": true,
     };
   }
 
@@ -56,7 +60,16 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
   // Handle mixed object format (e.g., {0: "service", 1: "cauta-componente", 2: "admin-users", service: true, ...})
   // Extract only valid keys, ignore numeric indices
   if (access && typeof access === "object") {
-    const validKeys: (keyof AdminMenuAccess)[] = ["service", "cauta-componente", "admin-users", "applications", "builds", "personal-finances"];
+    const validKeys: (keyof AdminMenuAccess)[] = [
+      "service",
+      "cauta-componente",
+      "admin-users",
+      "applications",
+      "builds",
+      "reviews",
+      "contact-management",
+      "personal-finances",
+    ];
     const obj: AdminMenuAccess = {};
     for (const key of validKeys) {
       if (access[key] === true) {

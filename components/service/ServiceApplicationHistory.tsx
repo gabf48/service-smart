@@ -87,17 +87,7 @@ export function ServiceApplicationHistory({ applicationId, clientId, editMode, s
     setShowForm(true);
   };
 
-  const getStageColor = (color?: string) => {
-    switch (color) {
-      case "green": return "#22c55e";
-      case "blue": return "#3b82f6";
-      case "yellow": return "#eab308";
-      case "orange": return "#f97316";
-      case "red": return "#ef4444";
-      case "purple": return "#a855f7";
-      default: return "#6b7280";
-    }
-  };
+  const getStageColor = (color?: string) => color || "#6e7681";
 
   if (loading) {
     return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/app/context/AuthContext";
+import Link from "next/link";
 
 type AuthUser = {
   email?: string;
@@ -37,7 +38,11 @@ export function UserChip({ variant = "desktop" }: { variant?: "desktop" | "mobil
 
   if (variant === "mobile") {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
+      <Link
+        href="/settings/security"
+        aria-label="Deschide profilul meu"
+        className="flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10 transition hover:bg-white/10"
+      >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-xs font-bold text-white shadow-md">
           {initials}
         </span>
@@ -54,18 +59,22 @@ export function UserChip({ variant = "desktop" }: { variant?: "desktop" | "mobil
             )}
           </p>
         </div>
-      </div>
+      </Link>
     );
   }
 
   return (
-    <div className="group relative">
-      <div
+    <Link
+      href="/settings/security"
+      aria-label="Deschide profilul meu"
+      className="group relative block rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+    >
+      <span
         data-testid="user-chip"
-        className="flex h-9 w-9 cursor-default items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-xs font-bold text-white shadow-md ring-2 ring-white/10 transition-all duration-200 hover:ring-white/30"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-xs font-bold text-white shadow-md ring-2 ring-white/10 transition-all duration-200 hover:ring-white/30"
       >
         {initials}
-      </div>
+      </span>
 
       {/* Tooltip */}
       <div className="pointer-events-none absolute right-0 top-full z-50 pt-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
@@ -92,6 +101,6 @@ export function UserChip({ variant = "desktop" }: { variant?: "desktop" | "mobil
           </div>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

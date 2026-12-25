@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/app/context/useAuth";
 
 export default function DashboardSidebar() {
-  const { role } = useAuth();
+  const { role, adminMenuAccess } = useAuth();
 
   return (
     <aside className="w-48 bg-gray-800 text-white min-h-screen p-4 flex flex-col gap-4">
@@ -13,26 +13,16 @@ export default function DashboardSidebar() {
           <Link href="/dashboard/user/history" className="hover:bg-gray-700 px-2 py-1 rounded">
             History
           </Link>
-          <Link href="/settings/security" className="hover:bg-gray-700 px-2 py-1 rounded">
-            Security
-          </Link>
         </>
       )}
 
       {role === "admin" && (
         <>
-          <Link href="/service" className="hover:bg-gray-700 px-2 py-1 rounded">
-            Service
-          </Link>
-          <Link href="/applications" className="hover:bg-gray-700 px-2 py-1 rounded">
-            💼 Aplicații Job
-          </Link>
-          <Link href="/dashboard/admin/reviews" className="hover:bg-gray-700 px-2 py-1 rounded">
-            Reviews
-          </Link>
-          <Link href="/settings/security" className="hover:bg-gray-700 px-2 py-1 rounded">
-            Security
-          </Link>
+          {adminMenuAccess.reviews === true && (
+            <Link href="/management-reviews" className="hover:bg-gray-700 px-2 py-1 rounded">
+              Reviews
+            </Link>
+          )}
         </>
       )}
     </aside>

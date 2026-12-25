@@ -5,8 +5,10 @@ import { AdminReviewsToast } from "./_components/AdminReviewsToast";
 import { AdminReviewsContent } from "./_components/AdminReviewsContent";
 import { useAdminReviews } from "./_hooks/useAdminReviews";
 import { useAdminReviewsPageActions } from "./_hooks/useAdminReviewsPageActions";
+import { useRequireAal2 } from "@/app/mfa/_hooks/useRequireAal2";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
-export default function AdminReviewsPage() {
+function AdminReviewsPageContent() {
   const reviews = useAdminReviews();
 
   const actions = useAdminReviewsPageActions({
@@ -72,5 +74,23 @@ export default function AdminReviewsPage() {
         onClose={() => reviews.setNotice(null)}
       />
     </div>
+  );
+}
+
+export default function ManagementReviewsPage() {
+  const { checking } = useRequireAal2();
+
+  if (checking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-white">
+        Se verifică accesul...
+      </div>
+    );
+  }
+
+  return (
+    <ProtectedRoute role="admin" adminMenuKey="reviews">
+      <AdminReviewsPageContent />
+    </ProtectedRoute>
   );
 }

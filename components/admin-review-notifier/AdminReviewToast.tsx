@@ -23,7 +23,7 @@ export function AdminReviewToast({
 
             <div className="mt-3">
               <Link
-                href="/dashboard/admin/reviews"
+                href="/management-reviews"
                 className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition"
               >
                 Vezi review-uri

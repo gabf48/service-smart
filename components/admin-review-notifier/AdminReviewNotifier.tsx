@@ -1,6 +1,6 @@
 "use client";
 
-import { useReviewNotifier } from "@/app/dashboard/admin/reviews/_hooks/useReviewNotifier";
+import { useReviewNotifier } from "@/app/management-reviews/_hooks/useReviewNotifier";
 import { AdminReviewToast } from "./AdminReviewToast";
 import { useAdminReviewRealtime } from "./useAdminReviewRealtime";
 

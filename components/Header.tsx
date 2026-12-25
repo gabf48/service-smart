@@ -8,6 +8,7 @@ import { PhoneBadge } from "./header/PhoneBadge";
 import { DesktopNav } from "./header/DesktopNav";
 import { MobileMenuButton } from "./header/MobileMenuButton";
 import { MobileNav } from "./header/MobileNav";
+import { ReviewNotificationBell } from "./admin-review-notifier/ReviewNotificationBell";
 
 export default function Header() {
   const pathname = usePathname();
@@ -66,6 +67,8 @@ export default function Header() {
 
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <PhoneBadge />
+
+          <ReviewNotificationBell />
 
           <DesktopNav pathname={pathname} />
 

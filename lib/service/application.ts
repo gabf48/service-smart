@@ -130,6 +130,16 @@ export async function deleteApplicationCompany(companyId: string): Promise<void>
   if (error) throw new Error(error.message);
 }
 
+export async function deleteApplicationCompanies(companyIds: string[]): Promise<void> {
+  if (companyIds.length === 0) return;
+
+  const { error } = await serviceSupabase
+    .from('service_application_companies')
+    .delete()
+    .in('id', companyIds);
+  if (error) throw new Error(error.message);
+}
+
 export async function getOrCreateCompany(name: string): Promise<string> {
   // Try to find existing
   const { data: existing } = await serviceSupabase

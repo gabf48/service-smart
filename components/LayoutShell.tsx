@@ -13,7 +13,7 @@ export default function LayoutShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { role } = useAuth();
+  const { role, adminMenuAccess } = useAuth();
 
   const hideChrome = pathname === "/reset-password";
 
@@ -21,7 +21,7 @@ export default function LayoutShell({
     <>
       {!hideChrome && <Header />}
 
-      {role === "admin" && <AdminReviewNotifier />}
+      {role === "admin" && adminMenuAccess.reviews === true && <AdminReviewNotifier />}
 
       <main className="flex-1">{children}</main>
 
