@@ -8,7 +8,7 @@ import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management";
+  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management" | "personal-finances";
   label: string;
   href: string;
   icon: string;
@@ -23,6 +23,7 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "builds", label: "Build-uri", href: "/builds", icon: "📦" },
   { key: "reviews", label: "Management Review-uri", href: "/management-reviews", icon: "⭐", adminOnly: true },
   { key: "contact-management", label: "Solicitări de contact", href: "/contact-management", icon: "📩", adminOnly: true },
+  { key: "personal-finances", label: "Finanțe personale", href: "/financiar", icon: "💰", adminOnly: true },
 ];
 
 export function DesktopNav({

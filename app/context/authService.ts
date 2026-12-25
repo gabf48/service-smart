@@ -10,6 +10,7 @@ export interface AdminMenuAccess {
   builds?: boolean;
   reviews?: boolean;
   "contact-management"?: boolean;
+  "personal-finances"?: boolean;
 }
 
 export async function getUserRole(userId: string): Promise<"admin" | "user"> {
@@ -32,7 +33,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
 
   if (error || !data) return {};
 
-  // If user is admin and admin_menu_access is not set (null/empty), grant all permissions for backwards compatibility
+  // Keep legacy admin access, but leave personal finances opt-in because it contains private data.
   if (data.role === "admin" && (!data.admin_menu_access || Object.keys(data.admin_menu_access).length === 0)) {
     return {
       service: true,
@@ -67,6 +68,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
       "builds",
       "reviews",
       "contact-management",
+      "personal-finances",
     ];
     const obj: AdminMenuAccess = {};
     for (const key of validKeys) {
