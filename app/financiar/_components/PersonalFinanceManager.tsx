@@ -69,6 +69,7 @@ interface EntryDraft {
   id?: string;
   title: string;
   account_code: FinanceAccountCode;
+  destination_account_code: string;
   entry_type: FinanceEntryType;
   amount: string;
   category: FinanceCategory;
@@ -168,6 +169,7 @@ function newEntryDraft(): EntryDraft {
   return {
     title: "",
     account_code: "ing",
+    destination_account_code: "",
     entry_type: "expense",
     amount: "",
     category: "food",
@@ -243,7 +245,7 @@ export function PersonalFinanceManager() {
         .eq("user_id", userId),
       supabase
         .from("personal_finance_entries")
-        .select("id, entry_date, account_code, entry_type, title, amount, category, is_planned")
+        .select("id, entry_date, account_code, destination_account_code, entry_type, title, amount, category, is_planned")
         .eq("user_id", userId)
         .gte("entry_date", FINANCE_START)
         .lte("entry_date", FINANCE_END)
@@ -417,7 +419,14 @@ export function PersonalFinanceManager() {
       }
 
       for (const activity of dayActivities) {
-        flow[activity.account_code] += signedAmount(activity);
+        if (activity.entry_type === "transfer" && activity.destination_account_code) {
+          flow[activity.account_code] -= activity.amount;
+          if (flow[activity.destination_account_code] !== undefined) {
+            flow[activity.destination_account_code] += activity.amount;
+          }
+        } else {
+          flow[activity.account_code] += signedAmount(activity);
+        }
       }
 
       for (const account of FINANCE_ACCOUNTS) {
@@ -569,10 +578,26 @@ export function PersonalFinanceManager() {
   const activeTransactionFilters =
     accountFilter !== "all" || categoryFilter !== "all" || entryTypeFilter !== "all";
   const getFilteredActivities = (day: DailyProjection) => day.activities.filter((activity) =>
-    (accountFilter === "all" || activity.account_code === accountFilter) &&
-    (categoryFilter === "all" || activity.category === categoryFilter) &&
+    (accountFilter === "all" || activity.account_code === accountFilter || activity.destination_account_code === accountFilter) &&
+    (categoryFilter === "all" || (activity.entry_type !== "transfer" && activity.category === categoryFilter)) &&
     (entryTypeFilter === "all" || activity.entry_type === entryTypeFilter),
   );
+
+  const getAccountActivities = (activities: FinanceActivity[], accountCode: string) =>
+    activities.filter((activity) => activity.account_code === accountCode || activity.destination_account_code === accountCode);
+
+  const getAccountActivityFlow = (activity: FinanceActivity, accountCode: string) =>
+    activity.entry_type === "transfer"
+      ? activity.destination_account_code === accountCode ? activity.amount : -activity.amount
+      : signedAmount(activity);
+
+  const transferLabel = (activity: FinanceActivity) => {
+    const fromLabel = FINANCE_ACCOUNTS.find((account) => account.code === activity.account_code)?.label ?? activity.account_code;
+    const toLabel = activity.destination_account_code
+      ? FINANCE_ACCOUNTS.find((account) => account.code === activity.destination_account_code)?.label ?? activity.destination_account_code
+      : "—";
+    return `Transfer ${fromLabel} → ${toLabel}`;
+  };
 
   const monthlyTrend = useMemo(() => {
     const previousDate = new Date(`${monthFilter}-01T12:00:00Z`);
@@ -588,7 +613,7 @@ export function PersonalFinanceManager() {
       for (const activity of activities) {
         if (activity.date.slice(0, 7) !== month || activity.planned) continue;
         if (activity.entry_type === "income") income += activity.amount;
-        else {
+        else if (activity.entry_type === "expense") {
           expense += activity.amount;
           categories[activity.category] = (categories[activity.category] ?? 0) + activity.amount;
         }
@@ -797,6 +822,10 @@ export function PersonalFinanceManager() {
       setError("Tranzacția trebuie să fie între 1 decembrie 2026 și 31 decembrie 2027.");
       return;
     }
+    if (entryDraft.entry_type === "transfer" && (!entryDraft.destination_account_code || entryDraft.destination_account_code === entryDraft.account_code)) {
+      setError("Transferul are nevoie de un cont de destinație, diferit de contul sursă.");
+      return;
+    }
 
     setSavingEntry(true);
     setError(null);
@@ -804,10 +833,11 @@ export function PersonalFinanceManager() {
         user_id: user.id,
         entry_date: entryDraft.entry_date,
         account_code: entryDraft.account_code,
+        destination_account_code: entryDraft.entry_type === "transfer" ? entryDraft.destination_account_code : null,
         entry_type: entryDraft.entry_type,
         title: entryDraft.title.trim(),
         amount,
-        category: entryDraft.category,
+        category: entryDraft.entry_type === "transfer" ? "other" : entryDraft.category,
         is_planned: entryDraft.is_planned,
     };
     let result: { error: { message: string } | null };
@@ -1345,7 +1375,9 @@ export function PersonalFinanceManager() {
                 {entryDraft.id ? "Editează tranzacția" : "Adaugă tranzacție"}
               </h2>
               <p className="mt-1 text-xs text-white/50">
-                {entryDraft.entry_type === "expense" ? "Cheltuială negativă" : "Venit pozitiv"} · suma se introduce fără semn; tipul stabilește semnul.
+                {entryDraft.entry_type === "expense" && "Cheltuială negativă · suma se introduce fără semn; tipul stabilește semnul."}
+                {entryDraft.entry_type === "income" && "Venit pozitiv · suma se introduce fără semn; tipul stabilește semnul."}
+                {entryDraft.entry_type === "transfer" && "Transfer intern · suma se mută din contul sursă în contul destinație, fără efect asupra veniturilor și cheltuielilor."}
               </p>
             </div>
             <div className="md:col-span-2">
@@ -1354,23 +1386,50 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Tip</label>
-              <select value={entryDraft.entry_type} onChange={(event) => setEntryDraft({ ...entryDraft, entry_type: event.target.value as FinanceEntryType })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
+              <select value={entryDraft.entry_type} onChange={(event) => {
+                const nextType = event.target.value as FinanceEntryType;
+                const nextDestination = nextType === "transfer"
+                  ? FINANCE_ACCOUNTS.find((account) => account.code !== entryDraft.account_code)?.code ?? ""
+                  : entryDraft.destination_account_code;
+                setEntryDraft({ ...entryDraft, entry_type: nextType, destination_account_code: nextDestination });
+              }} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
                 <option value="expense">Cheltuială</option>
                 <option value="income">Venit</option>
+                <option value="transfer">Transfer intern</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-white/60">Card / cont</label>
-              <select value={entryDraft.account_code} onChange={(event) => setEntryDraft({ ...entryDraft, account_code: event.target.value as FinanceAccountCode })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
+              <label className="mb-1 block text-xs text-white/60">{entryDraft.entry_type === "transfer" ? "Cont sursă" : "Card / cont"}</label>
+              <select value={entryDraft.account_code} onChange={(event) => {
+                const nextAccount = event.target.value as FinanceAccountCode;
+                setEntryDraft({
+                  ...entryDraft,
+                  account_code: nextAccount,
+                  destination_account_code: entryDraft.destination_account_code === nextAccount
+                    ? FINANCE_ACCOUNTS.find((account) => account.code !== nextAccount)?.code ?? ""
+                    : entryDraft.destination_account_code,
+                });
+              }} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
                 {FINANCE_ACCOUNTS.map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
               </select>
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-white/60">Categorie</label>
-              <select value={entryDraft.category} onChange={(event) => setEntryDraft({ ...entryDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
-              </select>
-            </div>
+            {entryDraft.entry_type === "transfer" && (
+              <div>
+                <label className="mb-1 block text-xs text-white/60">Cont destinație</label>
+                <select value={entryDraft.destination_account_code} onChange={(event) => setEntryDraft({ ...entryDraft, destination_account_code: event.target.value })} className="w-full rounded-lg border border-cyan-300/30 bg-slate-900 px-3 py-2 text-sm">
+                  <option value="" disabled>Alege cont</option>
+                  {FINANCE_ACCOUNTS.filter((account) => account.code !== entryDraft.account_code).map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
+                </select>
+              </div>
+            )}
+            {entryDraft.entry_type !== "transfer" && (
+              <div>
+                <label className="mb-1 block text-xs text-white/60">Categorie</label>
+                <select value={entryDraft.category} onChange={(event) => setEntryDraft({ ...entryDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
+                  {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
+                </select>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs text-white/60">Sumă (RON)</label>
               <input
@@ -1939,9 +1998,10 @@ export function PersonalFinanceManager() {
                 onChange={(event) => setEntryTypeFilter(event.target.value as FinanceEntryType | "all")}
                 className="mt-1 block min-w-36 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
               >
-                <option value="all">Intrări și cheltuieli</option>
+                <option value="all">Toate mișcările</option>
                 <option value="income">Doar intrări</option>
                 <option value="expense">Doar cheltuieli</option>
+                <option value="transfer">Doar transferuri</option>
               </select>
             </label>
             {activeTransactionFilters && (
@@ -2159,7 +2219,7 @@ export function PersonalFinanceManager() {
                               {day.flow[account.code] >= 0 ? "+" : ""}{formatMoney(day.flow[account.code])}
                             </span>
                           </div>
-                          {day.activities.filter((activity) => activity.account_code === account.code).length === 0 ? (
+                          {getAccountActivities(day.activities, account.code).length === 0 ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -2174,17 +2234,21 @@ export function PersonalFinanceManager() {
                             </button>
                           ) : (
                             <ul className="space-y-2">
-                              {day.activities.filter((activity) => activity.account_code === account.code).map((activity) => (
-                                <li key={activity.id} className={`rounded-lg border px-2.5 py-2 ${activity.entry_type === "income" ? "border-emerald-300/15 bg-emerald-400/[0.05]" : "border-rose-300/15 bg-rose-400/[0.04]"}`}>
+                              {getAccountActivities(day.activities, account.code).map((activity) => (
+                                <li key={activity.id} className={`rounded-lg border px-2.5 py-2 ${activity.entry_type === "income" ? "border-emerald-300/15 bg-emerald-400/[0.05]" : activity.entry_type === "transfer" ? "border-cyan-300/15 bg-cyan-400/[0.05]" : "border-rose-300/15 bg-rose-400/[0.04]"}`}>
                                   <div className="flex items-start justify-between gap-2">
                                     <span className="min-w-0">
                                       <span className="block truncate text-xs font-medium">{activity.title}</span>
-                                      <span className={`mt-1 block text-[10px] ${activity.entry_type === "income" ? "text-emerald-300" : "text-rose-300"}`}>
-                                        {activity.entry_type === "income" ? "Intrare" : "Cheltuială"} · {getCategoryLabel(activity.category, financeCategories)}
+                                      <span className={`mt-1 block text-[10px] ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                        {activity.entry_type === "income"
+                                          ? `Intrare · ${getCategoryLabel(activity.category, financeCategories)}`
+                                          : activity.entry_type === "transfer"
+                                            ? transferLabel(activity)
+                                            : `Cheltuială · ${getCategoryLabel(activity.category, financeCategories)}`}
                                       </span>
                                     </span>
-                                    <span className="whitespace-nowrap text-xs font-bold">
-                                      {activity.entry_type === "income" ? "+" : "-"}{formatMoney(activity.amount)}
+                                    <span className={`whitespace-nowrap text-xs font-bold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                      {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
                                     </span>
                                   </div>
                                   <div className="mt-2 flex items-center justify-between gap-2">
@@ -2216,6 +2280,7 @@ export function PersonalFinanceManager() {
                                       </button>
                                     ) : !activity.recurring_payment_id ? (
                                       <span className="flex gap-2">
+                                        {activity.entry_type !== "transfer" && (
                                         <label className="flex items-center gap-1 text-[10px] text-white/45">
                                           Mută
                                           <select
@@ -2232,6 +2297,7 @@ export function PersonalFinanceManager() {
                                             ))}
                                           </select>
                                         </label>
+                                        )}
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -2242,6 +2308,7 @@ export function PersonalFinanceManager() {
                                               id: activity.id,
                                               title: activity.title,
                                               account_code: activity.account_code,
+                                              destination_account_code: activity.destination_account_code ?? "",
                                               entry_type: activity.entry_type,
                                               amount: String(activity.amount),
                                               category: activity.category,
@@ -2269,7 +2336,7 @@ export function PersonalFinanceManager() {
                         </td>
                       ) : (
                         <td key={account.code} className="px-3 py-3 text-center text-xs text-white/25">
-                          {day.activities.filter((activity) => activity.account_code === account.code).length} tranzacții
+                          {getAccountActivities(day.activities, account.code).length} tranzacții
                         </td>
                       ))}
                       <td className="px-4 py-3 text-right align-top">
@@ -2374,8 +2441,8 @@ export function PersonalFinanceManager() {
                 {FINANCE_ACCOUNTS
                   .filter((account) => accountFilter === "all" || account.code === accountFilter)
                   .map((account) => {
-                  const accountActivities = selectedDayActivities.filter((activity) => activity.account_code === account.code);
-                  const filteredFlow = accountActivities.reduce((total, activity) => total + signedAmount(activity), 0);
+                  const accountActivities = getAccountActivities(selectedDayActivities, account.code);
+                  const filteredFlow = accountActivities.reduce((total, activity) => total + getAccountActivityFlow(activity, account.code), 0);
                   return (
                     <article key={account.code} className="overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.025]">
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
@@ -2412,12 +2479,16 @@ export function PersonalFinanceManager() {
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                   <p className="truncate text-sm font-medium">{activity.title}</p>
-                                  <p className={`mt-1 text-xs ${activity.entry_type === "income" ? "text-emerald-300" : "text-rose-300"}`}>
-                                    {activity.entry_type === "income" ? "Intrare" : "Cheltuială"} · {getCategoryLabel(activity.category, financeCategories)}
+                                  <p className={`mt-1 text-xs ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                    {activity.entry_type === "income"
+                                      ? `Intrare · ${getCategoryLabel(activity.category, financeCategories)}`
+                                      : activity.entry_type === "transfer"
+                                        ? transferLabel(activity)
+                                        : `Cheltuială · ${getCategoryLabel(activity.category, financeCategories)}`}
                                   </p>
                                 </div>
-                                <p className="whitespace-nowrap text-sm font-bold">
-                                  {activity.entry_type === "income" ? "+" : "-"}{formatMoney(activity.amount)}
+                                <p className={`whitespace-nowrap text-sm font-bold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                  {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
                                 </p>
                               </div>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -2448,6 +2519,7 @@ export function PersonalFinanceManager() {
                                   </button>
                                 ) : !activity.recurring_payment_id ? (
                                   <div className="flex flex-wrap items-center gap-3">
+                                    {activity.entry_type !== "transfer" && (
                                     <label className="flex items-center gap-1.5 text-xs text-white/45">
                                       Mută pe
                                       <select
@@ -2462,6 +2534,7 @@ export function PersonalFinanceManager() {
                                         ))}
                                       </select>
                                     </label>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2473,6 +2546,7 @@ export function PersonalFinanceManager() {
                                           id: activity.id,
                                           title: activity.title,
                                           account_code: activity.account_code,
+                                          destination_account_code: activity.destination_account_code ?? "",
                                           entry_type: activity.entry_type,
                                           amount: String(activity.amount),
                                           category: activity.category,
