@@ -14,14 +14,17 @@ interface ReviewNotification {
 }
 
 const NOTIFICATION_LIST_LIMIT = 20;
+const REALTIME_FALLBACK_INTERVAL = 30_000;
 
 export function ReviewNotificationBell() {
   const { user, role, adminMenuAccess } = useAuth();
+  const userId = user?.id;
   const router = useRouter();
   const [notifications, setNotifications] = useState<ReviewNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
@@ -30,20 +33,20 @@ export function ReviewNotificationBell() {
   const canManageReviews = role === "admin" && adminMenuAccess.reviews === true;
 
   const loadNotifications = useCallback(async () => {
-    if (!user?.id) return null;
+    if (!userId) return null;
 
     const [listResult, countResult] = await Promise.all([
       supabase
         .from("admin_review_notifications")
         .select("id, review_id, created_at, read_at")
-        .eq("recipient_id", user.id)
+        .eq("recipient_id", userId)
         .is("read_at", null)
         .order("created_at", { ascending: false })
         .limit(NOTIFICATION_LIST_LIMIT),
       supabase
         .from("admin_review_notifications")
         .select("id", { count: "exact", head: true })
-        .eq("recipient_id", user.id)
+        .eq("recipient_id", userId)
         .is("read_at", null),
     ]);
 
@@ -54,7 +57,7 @@ export function ReviewNotificationBell() {
       notifications: listResult.data || [],
       unreadCount: countResult.count || 0,
     };
-  }, [user]);
+  }, [userId]);
 
   const applyNotifications = useCallback((result: Awaited<ReturnType<typeof loadNotifications>>) => {
     if (!result) return;
@@ -86,11 +89,17 @@ export function ReviewNotificationBell() {
   }, [refreshNotifications]);
 
   useEffect(() => {
-    if (!canManageReviews || !user?.id) return;
+    if (!canManageReviews || !userId) return;
+
+    let active = true;
+    let fallbackInterval: ReturnType<typeof setInterval> | null = null;
 
     void loadNotifications()
-      .then(applyNotifications)
+      .then(result => {
+        if (active) applyNotifications(result);
+      })
       .catch(error => {
+        if (!active) return;
         console.error(
           "Failed to load review notifications:",
           error instanceof Error ? error.message : String(error)
@@ -100,28 +109,54 @@ export function ReviewNotificationBell() {
       });
 
     const channel = supabase
-      .channel(`admin-review-notifications-${user.id}`)
+      .channel(`admin-review-notifications-${userId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "admin_review_notifications",
-          filter: `recipient_id=eq.${user.id}`,
+          filter: `recipient_id=eq.${userId}`,
         },
-        scheduleRefresh
+        () => {
+          if (active) scheduleRefresh();
+        }
       )
-      .subscribe(status => {
+      .subscribe((status, error) => {
+        if (!active) return;
+
+        if (status === "SUBSCRIBED") {
+          setRealtimeUnavailable(false);
+          if (fallbackInterval) {
+            clearInterval(fallbackInterval);
+            fallbackInterval = null;
+          }
+          return;
+        }
+
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("Review notification realtime subscription failed:", status);
+          setRealtimeUnavailable(true);
+          console.warn(
+            "Review notification realtime subscription failed; falling back to polling:",
+            status,
+            error ?? "No additional error details were returned."
+          );
+          if (!fallbackInterval) {
+            void refreshNotifications();
+            fallbackInterval = setInterval(() => {
+              void refreshNotifications();
+            }, REALTIME_FALLBACK_INTERVAL);
+          }
         }
       });
 
     return () => {
+      active = false;
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      if (fallbackInterval) clearInterval(fallbackInterval);
       supabase.removeChannel(channel);
     };
-  }, [applyNotifications, canManageReviews, loadNotifications, scheduleRefresh, user?.id]);
+  }, [applyNotifications, canManageReviews, loadNotifications, refreshNotifications, scheduleRefresh, userId]);
 
   const markAllAsRead = async () => {
     if (!user?.id || unreadCount === 0 || markingAll) return;
@@ -216,6 +251,12 @@ export function ReviewNotificationBell() {
           {loadError && (
             <p role="alert" className="border-b border-red-500/20 px-4 py-3 text-sm text-red-300">
               {loadError}
+            </p>
+          )}
+
+          {realtimeUnavailable && (
+            <p role="status" className="border-b border-amber-500/20 px-4 py-3 text-xs text-amber-200">
+              Actualizarea instantanee nu este disponibilă; notificările se sincronizează automat la 30 de secunde.
             </p>
           )}
 
