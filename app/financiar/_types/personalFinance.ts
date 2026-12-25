@@ -13,7 +13,7 @@ export interface FinanceAccount {
   is_active: boolean;
   sort_order: number;
 }
-export type FinanceEntryType = "income" | "expense";
+export type FinanceEntryType = "income" | "expense" | "transfer";
 export type FinanceRecurrenceFrequency = "daily" | "monthly";
 export type FinanceCategory = string;
 
@@ -39,6 +39,7 @@ export interface FinanceEntry {
   id: string;
   entry_date: string;
   account_code: FinanceAccountCode;
+  destination_account_code: FinanceAccountCode | null;
   entry_type: FinanceEntryType;
   title: string;
   amount: number;
@@ -80,6 +81,7 @@ export interface FinanceActivity {
   id: string;
   date: string;
   account_code: FinanceAccountCode;
+  destination_account_code?: FinanceAccountCode | null;
   entry_type: FinanceEntryType;
   title: string;
   amount: number;

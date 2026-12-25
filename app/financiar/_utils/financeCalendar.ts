@@ -42,6 +42,7 @@ export function getFinanceActivities(
       id: entry.id,
       date: entry.entry_date,
       account_code: entry.account_code,
+      destination_account_code: entry.destination_account_code ?? null,
       entry_type: entry.entry_type,
       title: entry.title,
       amount: Number(entry.amount),
@@ -123,5 +124,6 @@ export function getFinanceActivities(
 }
 
 export function signedAmount(activity: Pick<FinanceActivity, "amount" | "entry_type">) {
+  if (activity.entry_type === "transfer") return 0;
   return activity.entry_type === "income" ? activity.amount : -activity.amount;
 }
