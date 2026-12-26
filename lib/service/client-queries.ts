@@ -25,7 +25,32 @@ export async function listClients(filters: ClientFilters = {}): Promise<ClientLi
   const { data, error } = await query;
   if (error) throw new Error(error.message);
 
-  const clients = (data || []).map(transformClientListItem);
+  let clients = (data || []).map(transformClientListItem);
+
+  if (filters.status_names?.length) {
+    const statusNames = new Set(filters.status_names);
+    clients = clients.filter((client) =>
+      (client.device_statuses || []).some((ds) => Boolean(ds.status_name && statusNames.has(ds.status_name))),
+    );
+  }
+
+  const amountField = filters.amount_field || "profit";
+  const hasMin = filters.min_amount != null;
+  const hasMax = filters.max_amount != null;
+  if (hasMin || hasMax) {
+    clients = clients.filter((client) => {
+      const value =
+        amountField === "income"
+          ? client.total_income || 0
+          : amountField === "expense"
+            ? client.total_expense || 0
+            : (client.total_income || 0) - (client.total_expense || 0);
+      if (hasMin && value < (filters.min_amount as number)) return false;
+      if (hasMax && value > (filters.max_amount as number)) return false;
+      return true;
+    });
+  }
+
   const search = filters.search?.trim().toLowerCase();
   if (!search) return clients;
 

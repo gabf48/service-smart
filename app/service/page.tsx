@@ -33,6 +33,9 @@ function ServicePageContent() {
       const data = await listClients({
         search: filters.search || undefined,
         status_names: filters.status_names?.length ? filters.status_names : undefined,
+        amount_field: filters.amount_field,
+        min_amount: filters.min_amount,
+        max_amount: filters.max_amount,
       });
 
       setClients(data || []);
@@ -191,7 +194,7 @@ function ServicePageContent() {
               >
                 <option value="">Toate statusurile</option>
                 {statuses.map((s) => (
-                  <option key={s.id} value={s.id} style={{ backgroundColor: s.color, color: s.text_color, textAlign: "center" }}>
+                  <option key={s.id} value={s.name} style={{ backgroundColor: s.color, color: s.text_color, textAlign: "center" }}>
                     {s.name}
                   </option>
                 ))}
