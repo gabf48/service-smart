@@ -13,6 +13,9 @@ ALTER TABLE public.personal_finance_entries
   CHECK (entry_type IN ('income', 'expense', 'transfer'));
 
 ALTER TABLE public.personal_finance_entries
+  DROP CONSTRAINT IF EXISTS personal_finance_entries_transfer_check;
+
+ALTER TABLE public.personal_finance_entries
   ADD CONSTRAINT personal_finance_entries_transfer_check
   CHECK (
     entry_type <> 'transfer'

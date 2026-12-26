@@ -26,11 +26,17 @@ import urllib.request
 from pathlib import Path
 
 API_BASE = "https://api.supabase.com/v1"
-DEFAULT_PROJECT_REF = "exihlguqhxdnegbbnmww"  # production project
+# Default when SUPABASE_PROJECT_REF env is unset/empty. This is the Supabase
+# project the app actually connects to (NEXT_PUBLIC_SUPABASE_URL in .env /
+# the NEXT_PUBLIC_SUPABASE_URL deploy secret):
+# https://mccnpqfxzxbshsozebzu.supabase.co
+DEFAULT_PROJECT_REF = "mccnpqfxzxbshsozebzu"
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "supabase" / "migrations"
 
 token = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
 project_ref = os.environ.get("SUPABASE_PROJECT_REF") or DEFAULT_PROJECT_REF
+if not os.environ.get("SUPABASE_PROJECT_REF"):
+    print(f"Note: SUPABASE_PROJECT_REF env is empty — applying to default project {DEFAULT_PROJECT_REF}.")
 
 
 def run_query(sql: str):
