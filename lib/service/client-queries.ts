@@ -51,6 +51,19 @@ export async function listClients(filters: ClientFilters = {}): Promise<ClientLi
     });
   }
 
+  if (filters.created_from || filters.created_to) {
+    clients = clients.filter((client) => {
+      const raw = client.created_at;
+      if (!raw) return false;
+      const created = new Date(raw);
+      if (Number.isNaN(created.getTime())) return false;
+      const day = created.toLocaleDateString("en-CA");
+      if (filters.created_from && day < filters.created_from) return false;
+      if (filters.created_to && day > filters.created_to) return false;
+      return true;
+    });
+  }
+
   const search = filters.search?.trim().toLowerCase();
   if (!search) return clients;
 

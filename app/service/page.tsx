@@ -19,6 +19,8 @@ function ServicePageContent() {
     amount_field: "profit",
     min_amount: undefined,
     max_amount: undefined,
+    created_from: undefined,
+    created_to: undefined,
   });
   const [totals, setTotals] = useState({ income: 0, expense: 0, profit: 0 });
 
@@ -36,6 +38,8 @@ function ServicePageContent() {
         amount_field: filters.amount_field,
         min_amount: filters.min_amount,
         max_amount: filters.max_amount,
+        created_from: filters.created_from,
+        created_to: filters.created_to,
       });
 
       setClients(data || []);
@@ -81,6 +85,14 @@ function ServicePageContent() {
     setFilters((f) => ({ ...f, max_amount: val }));
   };
 
+  const handleCreatedFromChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFilters((f) => ({ ...f, created_from: e.target.value || undefined }));
+  };
+
+  const handleCreatedToChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFilters((f) => ({ ...f, created_to: e.target.value || undefined }));
+  };
+
   const handleReset = () => {
     setFilters({
       search: "",
@@ -88,6 +100,8 @@ function ServicePageContent() {
       amount_field: "profit",
       min_amount: undefined,
       max_amount: undefined,
+      created_from: undefined,
+      created_to: undefined,
     });
   };
 
@@ -236,6 +250,30 @@ function ServicePageContent() {
                 onChange={handleMaxChange}
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
               />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-400 whitespace-nowrap">Creați între</span>
+              <div>
+                <label className="sr-only">Creați de la</label>
+                <input
+                  type="date"
+                  value={filters.created_from ?? ""}
+                  onChange={handleCreatedFromChange}
+                  data-testid="service-created-from-filter"
+                  className="px-2 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="sr-only">Creați până la</label>
+                <input
+                  type="date"
+                  value={filters.created_to ?? ""}
+                  onChange={handleCreatedToChange}
+                  data-testid="service-created-to-filter"
+                  className="px-2 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
             </div>
 
             <button

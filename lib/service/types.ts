@@ -458,6 +458,8 @@ export interface ClientFilters {
   amount_field?: 'profit' | 'income' | 'expense';
   min_amount?: number;
   max_amount?: number;
+  created_from?: string;
+  created_to?: string;
 }
 
 export interface ClientSortOption {
