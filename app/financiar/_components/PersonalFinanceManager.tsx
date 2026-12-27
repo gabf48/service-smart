@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/app/context/useAuth";
 import {
@@ -21,10 +21,6 @@ import {
   type OpeningBalances,
 } from "../_types/personalFinance";
 import { getDateRange, getFinanceActivities, signedAmount } from "../_utils/financeCalendar";
-import {
-  parseFinanceCsv,
-  type FinanceCsvImportPreview,
-} from "../_utils/financeCsvImport";
 
 const FINANCE_START = "2026-12-01";
 const FINANCE_END = "2027-12-31";
@@ -97,12 +93,6 @@ interface DailyProjection {
   actualBalance: Record<FinanceAccountCode, number>;
   balance: Record<FinanceAccountCode, number>;
   snapshots: FinanceBalanceSnapshot[];
-}
-
-interface FinanceImportDraft {
-  file_name: string;
-  fingerprint: string;
-  preview: FinanceCsvImportPreview;
 }
 
 interface AccountDraft {
@@ -204,6 +194,64 @@ function parsePaymentDays(value: string) {
   )].sort((a, b) => a - b);
 }
 
+function TitleSuggestionInput({
+  value,
+  onChange,
+  suggestions,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: string[];
+  placeholder: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const trimmed = value.trim().toLowerCase();
+  const matches = useMemo(() => {
+    if (!trimmed) return [];
+    return suggestions
+      .filter((title) => title.toLowerCase().includes(trimmed) && title.toLowerCase() !== trimmed)
+      .slice(0, 6);
+  }, [suggestions, trimmed]);
+
+  return (
+    <div className="relative">
+      <input
+        required
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm"
+        placeholder={placeholder}
+        autoComplete="off"
+      />
+      {open && matches.length > 0 && (
+        <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-white/15 bg-slate-900 shadow-xl">
+          {matches.map((title) => (
+            <li key={title}>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(title);
+                  setOpen(false);
+                }}
+                className="block w-full px-3 py-1.5 text-left text-sm text-white/80 hover:bg-white/10"
+              >
+                {title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function PersonalFinanceManager() {
   const { user } = useAuth();
   const userId = user?.id;
@@ -223,6 +271,12 @@ export function PersonalFinanceManager() {
   const [financeCategories, setFinanceCategories] = useState<FinanceCategoryOption[]>(DEFAULT_FINANCE_CATEGORIES);
   const [entries, setEntries] = useState<FinanceEntry[]>([]);
   const [recurringPayments, setRecurringPayments] = useState<FinanceRecurringPayment[]>([]);
+  const titleSuggestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of entries) counts.set(entry.title, (counts.get(entry.title) ?? 0) + 1);
+    for (const payment of recurringPayments) counts.set(payment.title, (counts.get(payment.title) ?? 0) + 2);
+    return [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b, "ro"));
+  }, [entries, recurringPayments]);
   const [occurrenceOverrides, setOccurrenceOverrides] = useState<FinanceOccurrenceOverride[]>([]);
   const [balanceSnapshots, setBalanceSnapshots] = useState<FinanceBalanceSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -232,7 +286,6 @@ export function PersonalFinanceManager() {
   const [savingRecurring, setSavingRecurring] = useState(false);
   const [savingOverride, setSavingOverride] = useState(false);
   const [movingEntryId, setMovingEntryId] = useState<string | null>(null);
-  const [importingCsv, setImportingCsv] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
@@ -247,8 +300,11 @@ export function PersonalFinanceManager() {
   const [recurringDraft, setRecurringDraft] = useState<RecurringDraft | null>(null);
   const [entryDraft, setEntryDraft] = useState<EntryDraft | null>(null);
   const [overrideDraft, setOverrideDraft] = useState<OverrideDraft | null>(null);
-  const [importDraft, setImportDraft] = useState<FinanceImportDraft | null>(null);
   const [accountDraft, setAccountDraft] = useState<AccountDraft | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [comparisonsOpen, setComparisonsOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft | null>(null);
 
   const loadFinance = useCallback(async () => {
@@ -513,42 +569,6 @@ export function PersonalFinanceManager() {
     }
     return [...groups.entries()].map(([month, days]) => ({ month, days }));
   }, [visibleDays]);
-
-  const visibleMonthCategoryTotals = useMemo(() => {
-    const totals = new Map<string, { food: number; fuel: number; elapsedFoodAverage: number }>();
-    const today = getLocalDate();
-
-    for (const { month, days } of visibleMonthGroups) {
-      let food = 0;
-      let fuel = 0;
-      let elapsedFood = 0;
-      let elapsedDays = 0;
-
-      for (const day of days) {
-        const dayFood = day.activities
-          .filter((activity) => !activity.planned && activity.entry_type === "expense" && activity.category === "food")
-          .reduce((total, activity) => total + activity.amount, 0);
-        const dayFuel = day.activities
-          .filter((activity) => !activity.planned && activity.entry_type === "expense" && activity.category === "fuel")
-          .reduce((total, activity) => total + activity.amount, 0);
-
-        food += dayFood;
-        fuel += dayFuel;
-        if (day.date <= today) {
-          elapsedFood += dayFood;
-          elapsedDays += 1;
-        }
-      }
-
-      totals.set(month, {
-        food,
-        fuel,
-        elapsedFoodAverage: elapsedDays > 0 ? elapsedFood / elapsedDays : 0,
-      });
-    }
-
-    return totals;
-  }, [visibleMonthGroups]);
 
   const categoryTotals = useMemo(() => {
     const totals = new Map<FinanceCategory, { actual: number; planned: number }>();
@@ -923,125 +943,6 @@ export function PersonalFinanceManager() {
     await loadFinance();
   };
 
-  const selectCsvFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !user?.id) return;
-
-    setImportingCsv(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const contents = await file.arrayBuffer();
-      const digest = await window.crypto.subtle.digest("SHA-256", contents);
-      const fingerprint = Array.from(new Uint8Array(digest))
-        .map((byte) => byte.toString(16).padStart(2, "0"))
-        .join("");
-      const { data: existingImport, error: importCheckError } = await supabase
-        .from("personal_finance_imports")
-        .select("id")
-        .eq("user_id", user.id)
-        .eq("file_fingerprint", fingerprint)
-        .maybeSingle();
-
-      if (importCheckError) throw new Error(importCheckError.message);
-      if (existingImport) {
-        setNotice("Acest fișier a fost deja importat în contul tău.");
-        return;
-      }
-
-      const preview = parseFinanceCsv(new TextDecoder().decode(contents), {
-        today: getLocalDate(),
-        fingerprint,
-      });
-      setImportDraft({
-        file_name: file.name,
-        fingerprint,
-        preview,
-      });
-    } catch (importError) {
-      setError(importError instanceof Error ? importError.message : "Fișierul CSV nu a putut fi citit.");
-    } finally {
-      setImportingCsv(false);
-    }
-  };
-
-  const importCsvData = () => {
-    if (!user?.id || !importDraft) return;
-    const { preview } = importDraft;
-    const plannedCount = preview.entries.filter((entry) => entry.is_planned).length;
-    requestConfirm(
-      `Importă ${preview.entries.length} tranzacții (${plannedCount} planificate) și ${preview.snapshots.length} solduri de referință din „${importDraft.file_name}"? Soldurile inițiale vor fi înlocuite cu cele din fișier; datele existente nu vor fi șterse.`,
-      () => void importCsvConfirmed(),
-    );
-  };
-
-  const importCsvConfirmed = async () => {
-    if (!user?.id || !importDraft) return;
-    const { preview } = importDraft;
-
-    setImportingCsv(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const openingBalanceRows = FINANCE_ACCOUNTS.map(({ code }) => ({
-        user_id: user.id,
-        account_code: code,
-        opening_balance: Number(preview.openingBalances[code]),
-      }));
-      const { error: balanceError } = await supabase
-        .from("personal_finance_accounts")
-        .upsert(openingBalanceRows, { onConflict: "user_id,account_code" });
-      if (balanceError) throw new Error(balanceError.message);
-
-      const transactionRows = preview.entries.map((entry) => ({
-        ...entry,
-        user_id: user.id,
-      }));
-      for (let index = 0; index < transactionRows.length; index += 100) {
-        const { error: entryError } = await supabase
-          .from("personal_finance_entries")
-          .upsert(transactionRows.slice(index, index + 100), {
-            onConflict: "user_id,import_key",
-          });
-        if (entryError) throw new Error(entryError.message);
-      }
-
-      const snapshotRows = preview.snapshots.map((snapshot) => ({
-        ...snapshot,
-        user_id: user.id,
-      }));
-      for (let index = 0; index < snapshotRows.length; index += 100) {
-        const { error: snapshotError } = await supabase
-          .from("personal_finance_balance_snapshots")
-          .upsert(snapshotRows.slice(index, index + 100), {
-            onConflict: "user_id,snapshot_date,snapshot_kind,account_code",
-          });
-        if (snapshotError) throw new Error(snapshotError.message);
-      }
-
-      const { error: recordError } = await supabase
-        .from("personal_finance_imports")
-        .insert({
-          user_id: user.id,
-          file_fingerprint: importDraft.fingerprint,
-          file_name: importDraft.file_name,
-          transaction_count: preview.entries.length,
-          snapshot_count: preview.snapshots.length,
-        });
-      if (recordError) throw new Error(recordError.message);
-
-      setAccounts(preview.openingBalances);
-      setImportDraft(null);
-      setNotice(`Import finalizat: ${preview.entries.length} tranzacții și ${preview.snapshots.length} solduri de referință.`);
-      await loadFinance();
-    } catch (importError) {
-      setError(importError instanceof Error ? importError.message : "Importul CSV nu a putut fi finalizat.");
-    } finally {
-      setImportingCsv(false);
-    }
-  };
-
   const saveRecurringPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!user?.id || !recurringDraft) return;
@@ -1331,20 +1232,64 @@ export function PersonalFinanceManager() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/financiar/statistici"
-              className="rounded-lg border border-cyan-300/30 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/10"
+              aria-label="Statistici"
+              title="Statistici"
+              className="rounded-lg border border-cyan-300/30 p-2.5 text-cyan-200 transition hover:bg-cyan-400/10"
             >
-              Statistici →
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                <path d="M3 3v18h18" />
+                <path d="M7 15l4-6 4 3 5-8" />
+              </svg>
             </Link>
-            <label className="cursor-pointer rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-400/15">
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                disabled={importingCsv}
-                onChange={(event) => void selectCsvFile(event)}
-                className="sr-only"
-              />
-              {importingCsv ? "Se citește CSV-ul..." : "Importă CSV"}
-            </label>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Setări carduri și solduri"
+              title="Setări carduri și solduri"
+              className="rounded-lg border border-cyan-300/30 p-2.5 text-cyan-200 transition hover:bg-cyan-400/10"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(true)}
+              aria-label="Categorii"
+              title="Categorii"
+              className="rounded-lg border border-cyan-300/30 p-2.5 text-cyan-200 transition hover:bg-cyan-400/10"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z" />
+                <line x1="7" y1="7" x2="7.01" y2="7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setComparisonsOpen(true)}
+              aria-label="Statistici și comparații"
+              title="Statistici și comparații"
+              className="rounded-lg border border-cyan-300/30 p-2.5 text-cyan-200 transition hover:bg-cyan-400/10"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                <path d="M22 12A10 10 0 0 0 12 2v10z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecurringOpen(true)}
+              aria-label="Plăți recurente și estimări"
+              title="Plăți recurente și estimări"
+              className="rounded-lg border border-cyan-300/30 p-2.5 text-cyan-200 transition hover:bg-cyan-400/10"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                <path d="M23 4v6h-6" />
+                <path d="M1 20v-6h6" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1476,50 +1421,6 @@ export function PersonalFinanceManager() {
           </div>
         )}
 
-        {importDraft && (
-          <section className="space-y-4 rounded-2xl border border-emerald-300/20 bg-slate-950/70 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Previzualizare import · {importDraft.file_name}</h2>
-                <p className="mt-1 text-sm text-white/55">
-                  {importDraft.preview.entries.length} tranzacții · {importDraft.preview.plannedCount} planificate · {importDraft.preview.snapshots.length} solduri de referință
-                  ({importDraft.preview.snapshots.filter((snapshot) => snapshot.snapshot_kind === "monthly").length} lunare).
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={importingCsv}
-                  onClick={() => void importCsvData()}
-                  className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50"
-                >
-                  {importingCsv ? "Se importă..." : "Importă datele"}
-                </button>
-                <button type="button" onClick={() => setImportDraft(null)} className="rounded-lg px-3 py-2 text-sm text-white/60 hover:bg-white/10">
-                  Renunță
-                </button>
-              </div>
-            </div>
-            <div className="grid gap-2 text-xs sm:grid-cols-4">
-              {FINANCE_ACCOUNTS.map((account) => (
-                <div key={account.code} className="rounded-lg bg-white/[0.04] px-3 py-2">
-                  <span className="text-white/45">{account.label} · {importDraft.preview.entries.filter((entry) => entry.account_code === account.code).length} tranzacții</span>
-                  <span className="mt-1 block font-semibold">{formatMoney(Number(importDraft.preview.openingBalances[account.code]))}</span>
-                  <span className="block text-white/40">sold inițial · {importDraft.preview.entries.filter((entry) => entry.account_code === account.code && entry.is_planned).length} planificate</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-amber-100/80">
-              Datele viitoare vor fi importate ca planificate. Soldurile inițiale vor fi înlocuite; înregistrările existente nu vor fi șterse.
-            </p>
-            {importDraft.preview.warnings.length > 0 && (
-              <ul className="space-y-1 rounded-lg border border-amber-300/20 bg-amber-300/[0.04] px-4 py-3 text-xs text-amber-100/80">
-                {importDraft.preview.warnings.map((warning) => <li key={warning}>{warning}</li>)}
-              </ul>
-            )}
-          </section>
-        )}
-
         {entryDraft && (
           <div
             className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:items-center sm:p-6"
@@ -1547,7 +1448,12 @@ export function PersonalFinanceManager() {
             </div>
             <div className="md:col-span-2">
               <label className="mb-1 block text-xs text-white/60">Descriere</label>
-              <input required value={entryDraft.title} onChange={(event) => setEntryDraft({ ...entryDraft, title: event.target.value })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm" placeholder="Ex. Cumpărături" />
+              <TitleSuggestionInput
+                value={entryDraft.title}
+                onChange={(title) => setEntryDraft({ ...entryDraft, title })}
+                suggestions={titleSuggestions}
+                placeholder="Ex. Cumpărături"
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Tip</label>
@@ -1588,7 +1494,7 @@ export function PersonalFinanceManager() {
               </div>
             )}
             {entryDraft.entry_type !== "transfer" && (
-              <div>
+              <div className="md:col-span-2">
                 <label className="mb-1 block text-xs text-white/60">Categorie</label>
                 <select value={entryDraft.category} onChange={(event) => setEntryDraft({ ...entryDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
                   {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
@@ -1633,10 +1539,45 @@ export function PersonalFinanceManager() {
         )}
 
         {recurringDraft && (
-          <form onSubmit={saveRecurringPayment} className="grid gap-4 rounded-2xl border border-cyan-400/20 bg-slate-950/70 p-5 md:grid-cols-6">
+          <div
+            className="fixed inset-0 z-[85] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setRecurringDraft(null);
+            }}
+          >
+            <form
+              onSubmit={saveRecurringPayment}
+              role="dialog"
+              aria-modal="true"
+              aria-label={recurringDraft.id ? "Editează plata recurentă" : "Adaugă plată recurentă"}
+              className="w-full max-w-4xl rounded-2xl border border-white/10 bg-slate-950 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold">{recurringDraft.id ? "Editează plata recurentă" : "Adaugă plată recurentă"}</h2>
+                  <p className="mt-1 text-xs text-white/45">Definește denumirea, contul, categoria și ritmul de repetare.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRecurringDraft(null)}
+                  aria-label="Închide"
+                  className="rounded-lg p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="grid gap-4 p-5 md:grid-cols-6">
             <div className="md:col-span-2">
               <label className="mb-1 block text-xs text-white/60">Denumire</label>
-              <input required value={recurringDraft.title} onChange={(event) => setRecurringDraft({ ...recurringDraft, title: event.target.value })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm" placeholder="Ex. Chirie" />
+              <TitleSuggestionInput
+                value={recurringDraft.title}
+                onChange={(title) => setRecurringDraft({ ...recurringDraft, title })}
+                suggestions={titleSuggestions}
+                placeholder="Ex. Chirie"
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Tip</label>
@@ -1651,7 +1592,7 @@ export function PersonalFinanceManager() {
                 {FINANCE_ACCOUNTS.map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
               </select>
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="mb-1 block text-xs text-white/60">Categorie</label>
               <select value={recurringDraft.category} onChange={(event) => setRecurringDraft({ ...recurringDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
                 {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
@@ -1693,7 +1634,9 @@ export function PersonalFinanceManager() {
               </button>
               <button type="button" onClick={() => setRecurringDraft(null)} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/10">Anulează</button>
             </div>
-          </form>
+              </div>
+            </form>
+          </div>
         )}
 
         {overrideDraft && (
@@ -1761,15 +1704,43 @@ export function PersonalFinanceManager() {
           </div>
         )}
 
-        <details className="group overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.03]">
-            <span>
-              <span className="block font-semibold">Setări carduri și solduri</span>
-              <span className="mt-1 block text-xs text-white/45">Adaugă sau editează cardurile și soldurile inițiale.</span>
-            </span>
-            <span className="text-xs text-cyan-200 group-open:rotate-90">›</span>
-          </summary>
-          <section className="border-t border-white/[0.07] p-4 sm:p-5">
+        {settingsOpen && (
+          <div
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setSettingsOpen(false);
+            }}
+          >
+            <div className="w-full max-w-5xl rounded-2xl border border-white/10 bg-slate-950 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Setări carduri și solduri</h2>
+                  <p className="mt-1 text-xs text-white/45">Adaugă sau editează cardurile și soldurile inițiale.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  aria-label="Închide"
+                  title="Închide"
+                  className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+          <section className="p-4 sm:p-5">
+          {error && (
+            <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              {error}
+            </div>
+          )}
+          {notice && !error && (
+            <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
+              {notice}
+            </div>
+          )}
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Conturi și solduri de pornire</h2>
@@ -1877,102 +1848,170 @@ export function PersonalFinanceManager() {
             ))}
           </div>
           </section>
-        </details>
+            </div>
+          </div>
+        )}
 
-        <details className="group overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.03]">
-            <span>
-              <span className="block font-semibold">Statistici și comparații</span>
-              <span className="mt-1 block text-xs text-white/45">
-                Categorii și tendințe pentru {periodLabel}.
-              </span>
-            </span>
-            <span className="text-xs text-cyan-200 group-open:rotate-90">›</span>
-          </summary>
-          <div className="space-y-6 border-t border-white/[0.07] p-4 sm:p-5">
+        {categoriesOpen && (
+          <div
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCategoriesOpen(false);
+            }}
+          >
+            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-950 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Categorii</h2>
+                  <p className="mt-1 text-xs text-white/45">Adaugă, redenumește sau șterge categorii nefolosite.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCategoriesOpen(false)}
+                  aria-label="Închide"
+                  title="Închide"
+                  className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="p-4 sm:p-5">
+                {error && (
+                  <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                    {error}
+                  </div>
+                )}
+                {notice && !error && (
+                  <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
+                    {notice}
+                  </div>
+                )}
+                {categoryDraft && (
+                  <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-cyan-300/15 bg-cyan-400/[0.035] p-3">
+                    <label className="text-xs text-white/55">
+                      Nume categorie
+                      <span className="relative mt-1 inline-block max-w-full align-top">
+                        <span aria-hidden="true" className="pointer-events-none invisible block whitespace-pre px-3 py-2 text-sm">
+                          {categoryDraft.label || "Ex. Animale"}
+                        </span>
+                        <input
+                          autoFocus
+                          value={categoryDraft.label}
+                          onChange={(event) => setCategoryDraft({ ...categoryDraft, label: event.target.value })}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void saveCategory();
+                            }
+                          }}
+                          className="absolute inset-0 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
+                          placeholder="Ex. Animale"
+                        />
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={savingCategory}
+                      onClick={() => void saveCategory()}
+                      className="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
+                    >
+                      {savingCategory ? "Se salvează..." : categoryDraft.code ? "Salvează" : "Adaugă"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryDraft(null)}
+                      className="rounded-lg px-3 py-2 text-xs text-white/55 hover:bg-white/10"
+                    >
+                      Anulează
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {financeCategories.map((category) => (
+                    <div key={category.code} className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] pl-3 pr-1.5 py-1.5">
+                      <span className="text-xs text-white/75">{category.label}</span>
+                      <button
+                        type="button"
+                        title={`Editează categoria ${category.label}`}
+                        aria-label={`Editează categoria ${category.label}`}
+                        onClick={() => { setError(null); setCategoryDraft({ code: category.code, label: category.label }); }}
+                        className="rounded p-1 text-cyan-200 transition hover:bg-cyan-400/10"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                      </button>
+                      {!["food", "fuel", "other"].includes(category.code) && (
+                        <button
+                          type="button"
+                          disabled={savingCategory}
+                          title={`Șterge categoria ${category.label}`}
+                          aria-label={`Șterge categoria ${category.label}`}
+                          onClick={() => void deleteCategory(category)}
+                          className="rounded p-1 text-rose-300/75 transition hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <line x1="10" y1="11" x2="10" y2="17" />
+                            <line x1="14" y1="11" x2="14" y2="17" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!categoryDraft && (
+                    <button
+                      type="button"
+                      onClick={() => { setError(null); setCategoryDraft({ label: "" }); }}
+                      className="rounded-lg border border-dashed border-white/15 px-3 py-1.5 text-xs text-white/40 transition hover:border-cyan-300/40 hover:text-cyan-200"
+                    >
+                      + Adaugă categorie
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {comparisonsOpen && (
+          <div
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setComparisonsOpen(false);
+            }}
+          >
+            <div className="w-full max-w-5xl rounded-2xl border border-white/10 bg-slate-950 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Statistici și comparații</h2>
+                  <p className="mt-1 text-xs text-white/45">Categorii și tendințe pentru {periodLabel}.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setComparisonsOpen(false)}
+                  aria-label="Închide"
+                  title="Închide"
+                  className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+          <div className="space-y-6 p-4 sm:p-5">
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Cheltuieli pe categorii</h2>
               <p className="mt-1 text-xs text-white/50">Sumele planificate sunt separate de cele efective; media la mâncare se calculează pe zilele trecute din interval.</p>
-            </div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/65 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">Categorii</h3>
-                <p className="mt-1 text-xs text-white/45">Adaugă, redenumește sau șterge categorii nefolosite.</p>
-              </div>
-              {!categoryDraft && (
-                <button
-                  type="button"
-                  onClick={() => { setError(null); setCategoryDraft({ label: "" }); }}
-                  className="rounded-lg border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/10"
-                >
-                  + Categorie
-                </button>
-              )}
-            </div>
-            {categoryDraft && (
-              <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-cyan-300/15 bg-cyan-400/[0.035] p-3">
-                <label className="text-xs text-white/55">
-                  Nume categorie
-                  <input
-                    autoFocus
-                    value={categoryDraft.label}
-                    onChange={(event) => setCategoryDraft({ ...categoryDraft, label: event.target.value })}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void saveCategory();
-                      }
-                    }}
-                    className="mt-1 block w-56 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-                    placeholder="Ex. Animale"
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={savingCategory}
-                  onClick={() => void saveCategory()}
-                  className="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
-                >
-                  {savingCategory ? "Se salvează..." : categoryDraft.code ? "Salvează" : "Adaugă"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCategoryDraft(null)}
-                  className="rounded-lg px-3 py-2 text-xs text-white/55 hover:bg-white/10"
-                >
-                  Anulează
-                </button>
-              </div>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {financeCategories.map((category) => (
-                <div key={category.code} className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] pl-3 pr-1.5 py-1.5">
-                  <span className="text-xs text-white/75">{category.label}</span>
-                  <button
-                    type="button"
-                    aria-label={`Editează categoria ${category.label}`}
-                    onClick={() => { setError(null); setCategoryDraft({ code: category.code, label: category.label }); }}
-                    className="rounded px-1.5 py-1 text-[10px] text-cyan-200 hover:bg-cyan-400/10"
-                  >
-                    Editează
-                  </button>
-                  {!["food", "fuel", "other"].includes(category.code) && (
-                    <button
-                      type="button"
-                      disabled={savingCategory}
-                      aria-label={`Șterge categoria ${category.label}`}
-                      onClick={() => void deleteCategory(category)}
-                      className="rounded px-1.5 py-1 text-[10px] text-rose-300/75 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"
-                    >
-                      Șterge
-                    </button>
-                  )}
-                </div>
-              ))}
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -2102,17 +2141,47 @@ export function PersonalFinanceManager() {
           </div>
         </section>
           </div>
-        </details>
+            </div>
+          </div>
+        )}
 
-        <details className="group overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.03]">
-            <span>
-              <span className="block font-semibold">Plăți recurente și estimări</span>
-              <span className="mt-1 block text-xs text-white/45">{recurringPayments.length} configurate · ajustări pe zile individuale.</span>
-            </span>
-            <span className="text-xs text-cyan-200 group-open:rotate-90">›</span>
-          </summary>
-          <section className="border-t border-white/[0.07] p-4 sm:p-5">
+        {recurringOpen && (
+          <div
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setRecurringOpen(false);
+            }}
+          >
+            <div className="w-full max-w-4xl rounded-2xl border border-white/10 bg-slate-950 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Plăți recurente și estimări</h2>
+                  <p className="mt-1 text-xs text-white/45">{recurringPayments.length} configurate · ajustări pe zile individuale.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRecurringOpen(false)}
+                  aria-label="Închide"
+                  title="Închide"
+                  className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+          <section className="p-4 sm:p-5">
+          {error && (
+            <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              {error}
+            </div>
+          )}
+          {notice && !error && (
+            <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
+              {notice}
+            </div>
+          )}
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Plăți recurente și estimări</h2>
@@ -2156,7 +2225,9 @@ export function PersonalFinanceManager() {
             </div>
           )}
           </section>
-        </details>
+            </div>
+          </div>
+        )}
 
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 p-5">
@@ -2273,6 +2344,13 @@ export function PersonalFinanceManager() {
                         const income = dayActivities.filter((activity) => activity.entry_type === "income").reduce((total, activity) => total + activity.amount, 0);
                         const expense = dayActivities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0);
                         const net = dayActivities.reduce((total, activity) => total + signedAmount(activity), 0);
+                        const totalActual = FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0);
+                        const prevActualDate = new Date(Date.parse(day.date + "T00:00:00Z"));
+                        prevActualDate.setUTCDate(prevActualDate.getUTCDate() - 1);
+                        const prevActualDay = dayIndex.get(prevActualDate.toISOString().slice(0, 10));
+                        const actualDelta = prevActualDay
+                          ? totalActual - FINANCE_ACCOUNTS.reduce((total, account) => total + prevActualDay.actualBalance[account.code], 0)
+                          : 0;
                         const isToday = day.date === getLocalDate();
                         return (
                           <div
@@ -2283,7 +2361,7 @@ export function PersonalFinanceManager() {
                               <button
                                 type="button"
                                 onClick={() => toggleDay(day.date)}
-                                className="flex min-w-36 flex-col gap-0.5 text-left"
+                                className="flex min-w-36 flex-col gap-0.5 text-left sm:w-44 sm:shrink-0"
                                 aria-expanded={expandedDays.has(day.date)}
                               >
                                 <span className={`font-medium ${isToday ? "text-cyan-100" : "text-white/90"}`}>
@@ -2293,7 +2371,7 @@ export function PersonalFinanceManager() {
                                 </span>
                                 <span className="text-[11px] text-white/40">{dayActivities.length} tranzacții</span>
                               </button>
-                              <span className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-[repeat(4,minmax(0,1fr))]">
+                              <span className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1.5 sm:w-[40rem] sm:flex-none sm:grid-cols-4">
                                 {FINANCE_ACCOUNTS.map((account) => {
                                   const prevDate = new Date(Date.parse(day.date + "T00:00:00Z"));
                                   prevDate.setUTCDate(prevDate.getUTCDate() - 1);
@@ -2312,16 +2390,24 @@ export function PersonalFinanceManager() {
                                 })}
                               </span>
                               <span className="ml-auto flex shrink-0 items-center gap-3">
-                                <span className="text-[11px] font-semibold text-emerald-300" title="Intrări">+{formatMoney(income)}</span>
-                                <span className="text-[11px] font-semibold text-rose-300" title="Ieșiri">−{formatMoney(expense)}</span>
+                                <span className="flex items-center gap-0.5 text-[11px] font-semibold text-emerald-300" title="Intrări">
+                                  {income > 0 && <span className="text-[9px]">▲</span>}
+                                  {formatMoney(income)}
+                                </span>
+                                <span className="flex items-center gap-0.5 text-[11px] font-semibold text-rose-300" title="Ieșiri">
+                                  {expense > 0 && <span className="text-[9px]">▼</span>}
+                                  {formatMoney(expense)}
+                                </span>
                                 <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${net >= 0 ? "bg-emerald-400/10 text-emerald-300" : "bg-rose-400/10 text-rose-300"}`}>
-                                  Net {net >= 0 ? "+" : ""}{formatMoney(net)}
+                                  Net {formatMoney(net)}
                                 </span>
                                 <span
-                                  title="Soldul actual total (ultimul snapshot cunoscut)"
-                                  className="rounded-full border border-cyan-300/20 bg-cyan-400/5 px-2.5 py-1 text-[11px] font-semibold text-cyan-100"
+                                  title="Soldul actual total (ultimul snapshot cunoscut); săgeata arată variația față de ziua anterioară"
+                                  className="flex items-center gap-1 rounded-full border border-cyan-300/20 bg-cyan-400/5 px-2.5 py-1 text-[11px] font-semibold text-cyan-100"
                                 >
-                                  Sold actual {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0))}
+                                  Sold actual {formatMoney(totalActual)}
+                                  {actualDelta > 0 && <span className="text-[10px] text-emerald-400">▲</span>}
+                                  {actualDelta < 0 && <span className="text-[10px] text-rose-400">▼</span>}
                                 </span>
                               </span>
                             </div>
@@ -2449,320 +2535,6 @@ export function PersonalFinanceManager() {
                 </section>
                 );
               })}
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] table-fixed border-collapse text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-900 text-xs uppercase tracking-wide text-white/55">
-                  <tr>
-                    <th className="w-32 px-4 py-3">Ziua</th>
-                    {FINANCE_ACCOUNTS.map((account) => (
-                      <th key={account.code} className="px-3 py-3 align-bottom">
-                        <div className="flex items-center justify-between gap-2">
-                          <span>{account.label}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setError(null);
-                              setRecurringDraft(null);
-                              setOverrideDraft(null);
-                              setEntryDraft({ ...newEntryDraft(), account_code: account.code, entry_date: getLocalDate() });
-                            }}
-                            className="rounded-md border border-cyan-300/20 px-2 py-1 text-[10px] font-semibold normal-case text-cyan-200 hover:bg-cyan-400/10"
-                          >
-                            + Adaugă
-                          </button>
-                        </div>
-                        <div className="mt-1 flex gap-3 text-[10px] font-normal normal-case text-white/35">
-                          <span>Început</span>
-                          <span>Sold final</span>
-                          <span>Net</span>
-                        </div>
-                      </th>
-                    ))}
-                    <th className="w-44 px-4 py-3 text-right">Sumar</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleMonthGroups.map(({ month, days }) => (
-                    <Fragment key={month}>
-                      <tr className="border-t border-cyan-300/15 bg-cyan-400/[0.055]">
-                        <td colSpan={6} className="px-4 py-2">
-                          <button
-                            type="button"
-                            onClick={() => toggleMonth(month)}
-                            className="flex w-full items-center justify-between gap-3 text-left"
-                            aria-expanded={expandedMonths.has(month)}
-                          >
-                            <span className="font-semibold text-cyan-100">
-                              <span className="mr-2 text-xs text-cyan-300">{expandedMonths.has(month) ? "▾" : "▸"}</span>
-                              {CALENDAR_MONTHS.find((item) => item.value === month)?.label ?? month}
-                            </span>
-                            <span className="flex items-center gap-4 text-right">
-                              <span className="text-xs text-white/45">
-                                {days.length} zile · {days.reduce((total, day) => total + day.activities.length, 0)} tranzacții
-                              </span>
-                              <span className="grid grid-cols-3 gap-3 text-xs">
-                                <span>
-                                  <span className="block text-[10px] text-amber-200/60">{getCategoryLabel("food", financeCategories)}</span>
-                                  <span className="font-semibold text-amber-200">
-                                    {formatMoney(visibleMonthCategoryTotals.get(month)?.food ?? 0)}
-                                  </span>
-                                </span>
-                                <span>
-                                  <span className="block text-[10px] text-white/40">Medie / zi</span>
-                                  <span className="font-semibold text-amber-100">
-                                    {formatMoney(visibleMonthCategoryTotals.get(month)?.elapsedFoodAverage ?? 0)}
-                                  </span>
-                                </span>
-                                <span>
-                                  <span className="block text-[10px] text-orange-200/60">{getCategoryLabel("fuel", financeCategories)}</span>
-                                  <span className="font-semibold text-orange-200">
-                                    {formatMoney(visibleMonthCategoryTotals.get(month)?.fuel ?? 0)}
-                                  </span>
-                                </span>
-                              </span>
-                              <span className="grid grid-cols-3 gap-3 text-xs">
-                                <span>
-                                  <span className="block text-[10px] text-emerald-300/60">Intrări</span>
-                                  <span className="font-semibold text-emerald-300">
-                                    +{formatMoney(days.reduce((total, day) => total + day.activities.filter((activity) => activity.entry_type === "income").reduce((sum, activity) => sum + activity.amount, 0), 0))}
-                                  </span>
-                                </span>
-                                <span>
-                                  <span className="block text-[10px] text-rose-300/60">Ieșiri</span>
-                                  <span className="font-semibold text-rose-300">
-                                    -{formatMoney(days.reduce((total, day) => total + day.activities.filter((activity) => activity.entry_type === "expense").reduce((sum, activity) => sum + activity.amount, 0), 0))}
-                                  </span>
-                                </span>
-                                <span>
-                                  <span className="block text-[10px] text-white/40">Net</span>
-                                  <span className={`font-semibold ${days.reduce((total, day) => total + FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.flow[account.code], 0), 0) >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                                    {formatMoney(days.reduce((total, day) => total + FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.flow[account.code], 0), 0))}
-                                  </span>
-                                </span>
-                              </span>
-                            </span>
-                          </button>
-                        </td>
-                      </tr>
-                      {expandedMonths.has(month) && days.map((day) => (
-                    <Fragment key={day.date}>
-                    <tr className="border-t border-white/[0.07] align-top hover:bg-white/[0.025]">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        <button
-                          type="button"
-                          onClick={() => toggleDay(day.date)}
-                          className="flex w-full items-center gap-2 text-left"
-                          aria-expanded={expandedDays.has(day.date)}
-                        >
-                          <span className="text-xs text-cyan-300">{expandedDays.has(day.date) ? "▾" : "▸"}</span>
-                          <span>
-                            {formatDate(day.date)}
-                            <span className="mt-1 block text-[11px] font-normal text-white/35">
-                              {day.activities.length} tranzacții
-                            </span>
-                          </span>
-                        </button>
-                      </td>
-                      {FINANCE_ACCOUNTS.map((account) => {
-                        const accountActivities = getAccountActivities(day.activities, account.code);
-                        return (
-                        <td key={account.code} className="px-3 py-3 align-top">
-                          {expandedDays.has(day.date) ? (
-                            accountActivities.length === 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setError(null);
-                                  setRecurringDraft(null);
-                                  setOverrideDraft(null);
-                                  setEntryDraft({ ...newEntryDraft(), account_code: account.code, entry_date: day.date });
-                                }}
-                                className="w-full rounded-lg border border-dashed border-white/[0.08] px-2 py-3 text-center text-[11px] text-white/25 hover:border-cyan-300/20 hover:text-cyan-200"
-                              >
-                                + tranzacție
-                              </button>
-                            ) : (
-                              <ul className="space-y-2">
-                                {getAccountActivities(day.activities, account.code).map((activity) => (
-                                  <li key={activity.id} className={`rounded-lg border px-2.5 py-2 ${activity.entry_type === "income" ? "border-emerald-300/15 bg-emerald-400/[0.05]" : activity.entry_type === "transfer" ? "border-cyan-300/15 bg-cyan-400/[0.05]" : "border-rose-300/15 bg-rose-400/[0.04]"}`}>
-                                    <div className="flex items-start justify-between gap-2">
-                                      <span className="min-w-0">
-                                        <span className="block truncate text-xs font-medium">{activity.title}</span>
-                                        <span className={`mt-1 block text-[10px] ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
-                                          {activity.entry_type === "income"
-                                            ? `Intrare · ${getCategoryLabel(activity.category, financeCategories)}`
-                                            : activity.entry_type === "transfer"
-                                              ? transferLabel(activity)
-                                              : `Cheltuială · ${getCategoryLabel(activity.category, financeCategories)}`}
-                                        </span>
-                                      </span>
-                                      <span className={`whitespace-nowrap text-xs font-bold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
-                                        {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
-                                      </span>
-                                    </div>
-                                    <div className="mt-2 flex items-center justify-between gap-2">
-                                      <span className={activity.planned ? "text-[10px] text-cyan-300" : "text-[10px] text-white/40"}>
-                                        {activity.planned
-                                          ? activity.recurring_payment_id
-                                            ? activity.moved_from_date
-                                              ? `Mutată din ${formatDate(activity.moved_from_date)}`
-                                              : activity.overridden ? "Sumă ajustată" : "Estimare recurentă"
-                                            : "Planificat"
-                                          : "Înregistrat"}
-                                      </span>
-                                      {activity.planned && activity.recurring_payment_id ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setError(null);
-                                            setEntryDraft(null);
-                                            setRecurringDraft(null);
-                                            setOverrideDraft({
-                                              recurring_payment_id: activity.recurring_payment_id!,
-                                              occurrence_date: activity.moved_from_date ?? activity.date,
-                                              title: activity.title,
-                                              base_amount: activity.base_amount ?? activity.amount,
-                                              actual_amount: String(activity.amount),
-                                              moved_to_date: activity.date,
-                                              account_code: activity.account_code,
-                                              base_account_code: recurringPayments.find((payment) => payment.id === activity.recurring_payment_id)?.account_code ?? activity.account_code,
-                                            });
-                                          }}
-                                          className="text-[10px] text-cyan-200 hover:text-cyan-100"
-                                        >
-                                          {activity.overridden ? "Modifică" : "Ajustează"}
-                                        </button>
-                                      ) : !activity.recurring_payment_id ? (
-                                        <span className="flex gap-2">
-                                          {activity.entry_type !== "transfer" && (
-                                          <label className="flex items-center gap-1 text-[10px] text-white/45">
-                                            Mută
-                                            <select
-                                              value={activity.account_code}
-                                              disabled={movingEntryId === activity.id}
-                                              onChange={(event) => void moveEntryToAccount(activity.id, event.target.value)}
-                                              className="max-w-24 rounded border border-white/10 bg-slate-900 px-1.5 py-1 text-[10px] text-white"
-                                              aria-label={`Mută ${activity.title} pe alt card`}
-                                            >
-                                              {FINANCE_ACCOUNTS.map((targetAccount) => (
-                                                <option key={targetAccount.code} value={targetAccount.code}>
-                                                  {targetAccount.label}
-                                                </option>
-                                              ))}
-                                            </select>
-                                          </label>
-                                          )}
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setError(null);
-                                              setRecurringDraft(null);
-                                              setOverrideDraft(null);
-                                              setEntryDraft({
-                                                id: activity.id,
-                                                title: activity.title,
-                                                account_code: activity.account_code,
-                                                destination_account_code: activity.destination_account_code ?? "",
-                                                entry_type: activity.entry_type,
-                                                amount: String(activity.amount),
-                                                category: activity.category,
-                                                entry_date: activity.date,
-                                                is_planned: activity.planned,
-                                              });
-                                            }}
-                                            className="text-[10px] text-cyan-200 hover:text-cyan-100"
-                                          >
-                                            Editează
-                                          </button>
-                                          <button type="button" onClick={() => requestConfirm("Ștergi această tranzacție?", () => void deleteEntry(activity.id))} className="text-[10px] text-white/30 hover:text-red-300">Șterge</button>
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  </li>
-                                ))}
-                              </ul>
-                            )
-                          ) : (
-                            accountActivities.length === 0 ? (
-                              <span className="block text-[11px] text-white/25">—</span>
-                            ) : (
-                              <span className="block truncate text-[11px] text-white/35">
-                                {accountActivities.length} {accountActivities.length === 1 ? "tranzacție" : "tranzacții"}
-                              </span>
-                            )
-                          )}
-                          {day.snapshots.filter((snapshot) => snapshot.account_code === account.code).map((snapshot) => (
-                            <span key={snapshot.id} className="mt-1 block text-[10px] text-white/35">
-                              Sold Excel {snapshot.snapshot_kind === "monthly" ? "la începutul lunii" : "la începutul zilei"}: {formatMoney(snapshot.balance)}
-                            </span>
-                          ))}
-                        </td>
-                        );
-                      })}
-                      <td className="px-4 py-3 text-right align-top">
-                        <div className="space-y-1">
-                          <div>
-                            <span className="block text-[10px] text-emerald-300/60">Intrări</span>
-                            <span className="text-xs font-semibold text-emerald-300">
-                              +{formatMoney(day.activities.filter((activity) => activity.entry_type === "income").reduce((total, activity) => total + activity.amount, 0))}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] text-rose-300/60">Ieșiri</span>
-                            <span className="text-xs font-semibold text-rose-300">
-                              -{formatMoney(day.activities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0))}
-                            </span>
-                          </div>
-                          <div className="border-t border-white/[0.07] pt-1">
-                            <span className="block text-[10px] text-white/40">Net</span>
-                            <span className={`text-xs font-bold ${FINANCE_ACCOUNTS.reduce((total, account) => total + day.flow[account.code], 0) >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                              {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.flow[account.code], 0))}
-                            </span>
-                          </div>
-                          <div className="border-t border-white/[0.07] pt-1">
-                            <span className="block text-[10px] text-cyan-200/60">Sold actual</span>
-                            <span className="text-xs font-bold text-cyan-100">
-                              {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0))}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                    <tr className="border-t border-white/[0.04] bg-white/[0.015] text-[11px]">
-                      <td className="px-4 py-1.5 text-[10px] uppercase tracking-wide text-white/30">Solduri</td>
-                      {FINANCE_ACCOUNTS.map((account) => {
-                        const dayNet = day.flow[account.code];
-                        const dayNetClass = dayNet > 0 ? "text-emerald-300" : dayNet < 0 ? "text-rose-300" : "text-white/30";
-                        return (
-                        <td key={account.code} className="px-3 py-1.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-white/40">
-                              {formatMoney(day.startBalance[account.code])}
-                              <span className="text-white/25"> → </span>
-                              <span className="font-semibold text-white/85">{formatMoney(day.balance[account.code])}</span>
-                            </span>
-                            <span className={`font-semibold ${dayNetClass}`}>
-                              {dayNet >= 0 ? "+" : ""}{formatMoney(dayNet)}
-                            </span>
-                          </div>
-                        </td>
-                        );
-                      })}
-                      <td className="px-4 py-1.5 text-right text-white/40">
-                        {(() => {
-                          const totalStart = FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.startBalance[account.code], 0);
-                          const totalEnd = FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.balance[account.code], 0);
-                          return <>{formatMoney(totalStart)}<span className="text-white/25"> → </span><span className="font-semibold text-white/85">{formatMoney(totalEnd)}</span></>;
-                        })()}
-                      </td>
-                    </tr>
-                    </Fragment>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
             </div>
             </>
           )}

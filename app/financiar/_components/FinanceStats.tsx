@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/app/context/useAuth";
 import {
+  FINANCE_CATEGORIES,
+  type FinanceCategoryOption,
   type FinanceEntry,
   type FinanceOccurrenceOverride,
   type FinanceRecurringPayment,
@@ -161,12 +163,18 @@ export function FinanceStats() {
   const [cumulative, setCumulative] = useState(false);
   const [compareA, setCompareA] = useState("2026-12");
   const [compareB, setCompareB] = useState("2027-01");
+  const [categories, setCategories] = useState<FinanceCategoryOption[]>(FINANCE_CATEGORIES);
+  const [categoryType, setCategoryType] = useState<"income" | "expense">("expense");
+  const [categoryMonths, setCategoryMonths] = useState<string[]>(() => {
+    const month = new Date().toISOString().slice(0, 7);
+    return [month < "2026-12" ? "2026-12" : month > "2027-12" ? "2027-12" : month];
+  });
 
   const load = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
     setError(null);
-    const [entryResult, recurringResult, overrideResult] = await Promise.all([
+    const [entryResult, recurringResult, overrideResult, categoryResult] = await Promise.all([
       supabase
         .from("personal_finance_entries")
         .select("id, entry_date, account_code, destination_account_code, entry_type, title, amount, category, is_planned")
@@ -181,6 +189,11 @@ export function FinanceStats() {
         .from("personal_finance_occurrence_overrides")
         .select("id, recurring_payment_id, occurrence_date, actual_amount, moved_to_date, account_code, deleted")
         .eq("user_id", userId),
+      supabase
+        .from("personal_finance_categories")
+        .select("code, label, sort_order")
+        .eq("user_id", userId)
+        .order("sort_order"),
     ]);
     const queryError = entryResult.error || recurringResult.error || overrideResult.error;
     if (queryError) {
@@ -191,6 +204,8 @@ export function FinanceStats() {
     setEntries((entryResult.data ?? []) as FinanceEntry[]);
     setRecurringPayments((recurringResult.data ?? []) as FinanceRecurringPayment[]);
     setOverrides((overrideResult.data ?? []) as FinanceOccurrenceOverride[]);
+    const loadedCategories = (categoryResult.data ?? []) as FinanceCategoryOption[];
+    setCategories(loadedCategories.length > 0 ? loadedCategories : FINANCE_CATEGORIES);
     setLoading(false);
   }, [userId]);
 
@@ -225,6 +240,24 @@ export function FinanceStats() {
       };
     });
   }, [entries, recurringPayments, overrides]);
+
+  const categoryTotals = useMemo(() => {
+    const activities = getFinanceActivities(FINANCE_START, FINANCE_END, entries, recurringPayments, overrides);
+    const totals = new Map<string, number>();
+    for (const activity of activities) {
+      if (activity.entry_type !== categoryType) continue;
+      if (!categoryMonths.some((month) => activity.date.startsWith(month))) continue;
+      const signed = signedAmount(activity);
+      totals.set(activity.category, (totals.get(activity.category) ?? 0) + Math.abs(signed));
+    }
+    return [...totals.entries()]
+      .map(([category, total]) => ({ category, total }))
+      .sort((first, second) => second.total - first.total);
+  }, [entries, recurringPayments, overrides, categoryType, categoryMonths]);
+
+  const categoryGrandTotal = categoryTotals.reduce((total, item) => total + item.total, 0);
+  const categoryMax = Math.max(1, ...categoryTotals.map((item) => item.total));
+  const categoryLabelMap = new Map(categories.map((category) => [category.code, category.label]));
 
   const monthA = monthStats.find((stat) => stat.month === compareA) ?? null;
   const monthB = monthStats.find((stat) => stat.month === compareB) ?? null;
@@ -440,6 +473,89 @@ export function FinanceStats() {
               </div>
             </section>
 
+            {/* Category breakdown */}
+            <section className="rounded-2xl border border-white/10 bg-slate-950/65 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-white/80">Pe categorie</h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryType("income")}
+                    aria-pressed={categoryType === "income"}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${categoryType === "income" ? "border-emerald-300/50 bg-emerald-400/10 text-emerald-200" : "border-white/15 text-white/50 hover:bg-white/5"}`}
+                  >
+                    <span className="text-[9px]" aria-hidden="true">▲</span>
+                    Intrări
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryType("expense")}
+                    aria-pressed={categoryType === "expense"}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${categoryType === "expense" ? "border-rose-300/50 bg-rose-400/10 text-rose-200" : "border-white/15 text-white/50 hover:bg-white/5"}`}
+                  >
+                    <span className="text-[9px]" aria-hidden="true">▼</span>
+                    Ieșiri
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {MONTHS.map((month) => {
+                  const checked = categoryMonths.includes(month.value);
+                  return (
+                    <label
+                      key={month.value}
+                      title={month.label}
+                      className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${checked ? "border-cyan-300/50 bg-cyan-400/10 text-cyan-100" : "border-white/10 text-white/45 hover:border-cyan-300/30 hover:text-cyan-200"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setCategoryMonths((current) => (
+                          current.includes(month.value)
+                            ? current.filter((value) => value !== month.value)
+                            : [...current, month.value]
+                        ))}
+                        className="h-3 w-3 accent-cyan-400"
+                      />
+                      {month.label.slice(0, 3)}
+                    </label>
+                  );
+                })}
+              </div>
+
+              {categoryTotals.length === 0 ? (
+                <p className="mt-4 text-sm text-white/40">Nicio înregistrare {categoryType === "income" ? "de venit" : "de cheltuială"} pentru lunile selectate.</p>
+              ) : (
+                <>
+                  <p className="mt-4 text-xs text-white/45">
+                    Total {categoryType === "income" ? "intrări" : "ieșiri"}: <span className="font-semibold text-white/80">{formatMoney(categoryGrandTotal)}</span>
+                  </p>
+                  <ul className="mt-3 space-y-2.5">
+                    {categoryTotals.map((item) => {
+                      const share = categoryGrandTotal > 0 ? (item.total / categoryGrandTotal) * 100 : 0;
+                      return (
+                        <li key={item.category}>
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <span className="truncate text-white/70">{categoryLabelMap.get(item.category) ?? item.category}</span>
+                            <span className="shrink-0 font-semibold text-white/85">
+                              {formatMoney(item.total)}
+                              <span className="ml-2 text-[10px] font-normal text-white/40">{share.toFixed(0)}%</span>
+                            </span>
+                          </div>
+                          <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                            <div
+                              className={`h-full rounded-full ${categoryType === "income" ? "bg-emerald-400" : "bg-rose-400"}`}
+                              style={{ width: `${(item.total / categoryMax) * 100}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
 
             {/* Month comparison */}
             <section className="rounded-2xl border border-white/10 bg-slate-950/65 p-5">
