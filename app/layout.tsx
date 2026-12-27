@@ -1,5 +1,4 @@
 import "./globals.css";
-import AppVersion from "@/components/AppVersion";
 import { AuthProvider } from "@/app/context/AuthContext";
 import type { Metadata } from "next";
 import LayoutShell from "@/components/LayoutShell";

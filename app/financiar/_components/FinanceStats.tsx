@@ -12,6 +12,7 @@ import {
   type FinanceRecurringPayment,
 } from "../_types/personalFinance";
 import { getDateRange, getFinanceActivities, signedAmount } from "../_utils/financeCalendar";
+import { FinanceToast } from "./FinanceToast";
 
 const FINANCE_START = "2026-12-01";
 const FINANCE_END = "2027-12-31";
@@ -191,11 +192,11 @@ export function FinanceStats() {
         .eq("user_id", userId),
       supabase
         .from("personal_finance_categories")
-        .select("code, label, sort_order")
+        .select("category_code, label, sort_order")
         .eq("user_id", userId)
         .order("sort_order"),
     ]);
-    const queryError = entryResult.error || recurringResult.error || overrideResult.error;
+    const queryError = entryResult.error || recurringResult.error || overrideResult.error || categoryResult.error;
     if (queryError) {
       setError(queryError.message);
       setLoading(false);
@@ -204,7 +205,8 @@ export function FinanceStats() {
     setEntries((entryResult.data ?? []) as FinanceEntry[]);
     setRecurringPayments((recurringResult.data ?? []) as FinanceRecurringPayment[]);
     setOverrides((overrideResult.data ?? []) as FinanceOccurrenceOverride[]);
-    const loadedCategories = (categoryResult.data ?? []) as FinanceCategoryOption[];
+    const loadedCategories = ((categoryResult.data ?? []) as Array<{ category_code: string; label: string; sort_order: number }>)
+      .map((category) => ({ code: category.category_code, label: category.label, sort_order: category.sort_order }));
     setCategories(loadedCategories.length > 0 ? loadedCategories : FINANCE_CATEGORIES);
     setLoading(false);
   }, [userId]);
@@ -257,7 +259,12 @@ export function FinanceStats() {
 
   const categoryGrandTotal = categoryTotals.reduce((total, item) => total + item.total, 0);
   const categoryMax = Math.max(1, ...categoryTotals.map((item) => item.total));
-  const categoryLabelMap = new Map(categories.map((category) => [category.code, category.label]));
+  const categoryLabelMap = new Map([
+    ...FINANCE_CATEGORIES.map((category) => [category.code, category.label] as const),
+    ...categories.map((category) => [category.code, category.label] as const),
+  ]);
+  const categoryDisplayName = (code: string) =>
+    categoryLabelMap.get(code) ?? code.replace(/[-_]+/g, " ").replace(/^./, (char) => char.toUpperCase());
 
   const monthA = monthStats.find((stat) => stat.month === compareA) ?? null;
   const monthB = monthStats.find((stat) => stat.month === compareB) ?? null;
@@ -298,9 +305,7 @@ export function FinanceStats() {
           </Link>
         </header>
 
-        {error && (
-          <p className="rounded-lg border border-rose-300/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">{error}</p>
-        )}
+        {error && <FinanceToast kind="error" message={error} onDismiss={() => setError(null)} />}
 
         {/* Month navigation */}
         <div className="rounded-2xl border border-white/10 bg-slate-950/65 p-4">
@@ -537,7 +542,7 @@ export function FinanceStats() {
                       return (
                         <li key={item.category}>
                           <div className="flex items-center justify-between gap-3 text-xs">
-                            <span className="truncate text-white/70">{categoryLabelMap.get(item.category) ?? item.category}</span>
+                            <span className="truncate text-white/70">{categoryDisplayName(item.category)}</span>
                             <span className="shrink-0 font-semibold text-white/85">
                               {formatMoney(item.total)}
                               <span className="ml-2 text-[10px] font-normal text-white/40">{share.toFixed(0)}%</span>

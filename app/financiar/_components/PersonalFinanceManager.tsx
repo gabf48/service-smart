@@ -21,6 +21,8 @@ import {
   type OpeningBalances,
 } from "../_types/personalFinance";
 import { getDateRange, getFinanceActivities, signedAmount } from "../_utils/financeCalendar";
+import { FinanceSelect } from "./FinanceSelect";
+import { FinanceToast } from "./FinanceToast";
 
 const FINANCE_START = "2026-12-01";
 const FINANCE_END = "2027-12-31";
@@ -297,6 +299,7 @@ export function PersonalFinanceManager() {
   const [accountFilter, setAccountFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [entryTypeFilter, setEntryTypeFilter] = useState<FinanceEntryType | "all">("all");
+  const [searchTerm, setSearchTerm] = useState("");
   const [recurringDraft, setRecurringDraft] = useState<RecurringDraft | null>(null);
   const [entryDraft, setEntryDraft] = useState<EntryDraft | null>(null);
   const [overrideDraft, setOverrideDraft] = useState<OverrideDraft | null>(null);
@@ -647,13 +650,37 @@ export function PersonalFinanceManager() {
     };
   }, [activities, accounts, dailyProjections, visibleDays, FINANCE_ACCOUNTS]);
 
+  const searchQuery = searchTerm.trim().toLowerCase();
+  const activityMatchesSearch = (activity: FinanceActivity) =>
+    searchQuery !== "" && (
+      activity.title.toLowerCase().includes(searchQuery) ||
+      Math.abs(activity.amount).toString().includes(searchQuery)
+    );
   const activeTransactionFilters =
-    accountFilter !== "all" || categoryFilter !== "all" || entryTypeFilter !== "all";
+    accountFilter !== "all" || categoryFilter !== "all" || entryTypeFilter !== "all" || searchQuery !== "";
   const getFilteredActivities = (day: DailyProjection) => day.activities.filter((activity) =>
     (accountFilter === "all" || activity.account_code === accountFilter || activity.destination_account_code === accountFilter) &&
     (categoryFilter === "all" || (activity.entry_type !== "transfer" && activity.category === categoryFilter)) &&
-    (entryTypeFilter === "all" || activity.entry_type === entryTypeFilter),
+    (entryTypeFilter === "all" || activity.entry_type === entryTypeFilter) &&
+    (searchQuery === "" || activityMatchesSearch(activity)),
   );
+
+  // Auto-expand months and days that contain a search match.
+  const expandSearchMatches = (query: string) => {
+    if (!query) return;
+    const matchingDays = dailyProjections.filter((day) =>
+      day.activities.some((activity) =>
+        activity.title.toLowerCase().includes(query) ||
+        Math.abs(activity.amount).toString().includes(query),
+      ),
+    );
+    if (matchingDays.length === 0) return;
+    const matchingMonths = new Set(matchingDays.map((day) => day.date.slice(0, 7)));
+    const matchingDates = new Set(matchingDays.map((day) => day.date));
+    setSelectedMonths((prev) => [...new Set([...prev, ...matchingMonths])].sort());
+    setExpandedMonths((prev) => new Set([...prev, ...matchingMonths]));
+    setExpandedDays((prev) => new Set([...prev, ...matchingDates]));
+  };
 
   const getAccountActivities = (activities: FinanceActivity[], accountCode: string) =>
     activities.filter((activity) => activity.account_code === accountCode || activity.destination_account_code === accountCode);
@@ -826,6 +853,10 @@ export function PersonalFinanceManager() {
       return next.sort((a, b) => a.sort_order - b.sort_order);
     });
     setCategoryDraft(null);
+    if (!existing && entryDraft) {
+      setEntryDraft({ ...entryDraft, category: code });
+      setCategoriesOpen(false);
+    }
     setNotice(existing ? "Categoria a fost actualizată." : "Categoria a fost adăugată.");
   };
 
@@ -1196,6 +1227,19 @@ export function PersonalFinanceManager() {
     setExpandedMonths(new Set(visibleMonthGroups.map((group) => group.month)));
   };
 
+  const expandVisibleDays = () => {
+    expandVisibleMonths();
+    setExpandedDays(new Set(
+      visibleDays
+        .filter((day) => visibleMonthGroups.some((group) => group.month === day.date.slice(0, 7)))
+        .map((day) => day.date),
+    ));
+  };
+
+  const collapseVisibleDays = () => {
+    setExpandedDays(new Set());
+  };
+
   const collapseVisibleMonths = () => {
     setExpandedMonths(new Set());
   };
@@ -1410,20 +1454,9 @@ export function PersonalFinanceManager() {
           </article>
         </section>
 
-        {error && (
-          <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            {error}
-          </div>
-        )}
-        {notice && (
-          <div role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-            {notice}
-          </div>
-        )}
-
         {entryDraft && (
           <div
-            className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-3 sm:items-center sm:p-6"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget && !savingEntry) setEntryDraft(null);
@@ -1457,48 +1490,75 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Tip</label>
-              <select value={entryDraft.entry_type} onChange={(event) => {
-                const nextType = event.target.value as FinanceEntryType;
-                const nextDestination = nextType === "transfer"
-                  ? FINANCE_ACCOUNTS.find((account) => account.code !== entryDraft.account_code)?.code ?? ""
-                  : entryDraft.destination_account_code;
-                setEntryDraft({ ...entryDraft, entry_type: nextType, destination_account_code: nextDestination });
-              }} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                <option value="expense">Cheltuială</option>
-                <option value="income">Venit</option>
-                <option value="transfer">Transfer intern</option>
-              </select>
+              <FinanceSelect
+                value={entryDraft.entry_type}
+                onChange={(nextValue) => {
+                  const nextType = nextValue as FinanceEntryType;
+                  const nextDestination = nextType === "transfer"
+                    ? FINANCE_ACCOUNTS.find((account) => account.code !== entryDraft.account_code)?.code ?? ""
+                    : entryDraft.destination_account_code;
+                  const nextCategory = nextType === "income"
+                    ? "income"
+                    : entryDraft.category === "income" ? "other" : entryDraft.category;
+                  setEntryDraft({ ...entryDraft, entry_type: nextType, destination_account_code: nextDestination, category: nextCategory });
+                }}
+                options={[
+                  { value: "expense", label: "Cheltuială" },
+                  { value: "income", label: "Venit" },
+                  { value: "transfer", label: "Transfer intern" },
+                ]}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">{entryDraft.entry_type === "transfer" ? "Cont sursă" : "Card / cont"}</label>
-              <select value={entryDraft.account_code} onChange={(event) => {
-                const nextAccount = event.target.value as FinanceAccountCode;
-                setEntryDraft({
-                  ...entryDraft,
-                  account_code: nextAccount,
-                  destination_account_code: entryDraft.destination_account_code === nextAccount
-                    ? FINANCE_ACCOUNTS.find((account) => account.code !== nextAccount)?.code ?? ""
-                    : entryDraft.destination_account_code,
-                });
-              }} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                {FINANCE_ACCOUNTS.map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
-              </select>
+              <FinanceSelect
+                value={entryDraft.account_code}
+                onChange={(nextValue) => {
+                  const nextAccount = nextValue as FinanceAccountCode;
+                  setEntryDraft({
+                    ...entryDraft,
+                    account_code: nextAccount,
+                    destination_account_code: entryDraft.destination_account_code === nextAccount
+                      ? FINANCE_ACCOUNTS.find((account) => account.code !== nextAccount)?.code ?? ""
+                      : entryDraft.destination_account_code,
+                  });
+                }}
+                options={FINANCE_ACCOUNTS.map((account) => ({ value: account.code, label: account.label }))}
+              />
             </div>
             {entryDraft.entry_type === "transfer" && (
               <div>
                 <label className="mb-1 block text-xs text-white/60">Cont destinație</label>
-                <select value={entryDraft.destination_account_code} onChange={(event) => setEntryDraft({ ...entryDraft, destination_account_code: event.target.value })} className="w-full rounded-lg border border-cyan-300/30 bg-slate-900 px-3 py-2 text-sm">
-                  <option value="" disabled>Alege cont</option>
-                  {FINANCE_ACCOUNTS.filter((account) => account.code !== entryDraft.account_code).map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
-                </select>
+                <FinanceSelect
+                  value={entryDraft.destination_account_code}
+                  onChange={(nextValue) => setEntryDraft({ ...entryDraft, destination_account_code: nextValue })}
+                  buttonClassName="flex w-full items-center justify-between gap-2 rounded-lg border border-cyan-300/30 bg-slate-900 px-3 py-2 text-left text-sm text-white transition hover:border-cyan-200/50 disabled:opacity-50"
+                  options={[
+                    { value: "", label: "Alege cont" },
+                    ...FINANCE_ACCOUNTS.filter((account) => account.code !== entryDraft.account_code).map((account) => ({ value: account.code, label: account.label })),
+                  ]}
+                />
               </div>
             )}
             {entryDraft.entry_type !== "transfer" && (
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs text-white/60">Categorie</label>
-                <select value={entryDraft.category} onChange={(event) => setEntryDraft({ ...entryDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                  {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
-                </select>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs text-white/60">Categorie</label>
+                  <button
+                    type="button"
+                    onClick={() => { setError(null); setCategoryDraft({ label: "" }); setCategoriesOpen(true); }}
+                    className="text-[11px] font-semibold text-cyan-300/80 transition hover:text-cyan-200"
+                  >
+                    + Categorie nouă
+                  </button>
+                </div>
+                <FinanceSelect
+                  value={entryDraft.category}
+                  onChange={(nextValue) => setEntryDraft({ ...entryDraft, category: nextValue as FinanceCategory })}
+                  options={financeCategories
+                    .filter((category) => entryDraft.entry_type === "income" || category.code !== "income")
+                    .map((category) => ({ value: category.code, label: category.label }))}
+                />
               </div>
             )}
             <div>
@@ -1523,10 +1583,14 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Stare</label>
-              <select value={entryDraft.is_planned ? "planned" : "actual"} onChange={(event) => setEntryDraft({ ...entryDraft, is_planned: event.target.value === "planned" })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                <option value="actual">Efectiv</option>
-                <option value="planned">Planificat</option>
-              </select>
+              <FinanceSelect
+                value={entryDraft.is_planned ? "planned" : "actual"}
+                onChange={(nextValue) => setEntryDraft({ ...entryDraft, is_planned: nextValue === "planned" })}
+                options={[
+                  { value: "actual", label: "Efectiv" },
+                  { value: "planned", label: "Planificat" },
+                ]}
+              />
             </div>
             <div className="flex items-end gap-2 md:col-span-6">
               <button disabled={savingEntry} className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">
@@ -1540,7 +1604,7 @@ export function PersonalFinanceManager() {
 
         {recurringDraft && (
           <div
-            className="fixed inset-0 z-[85] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-[85] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setRecurringDraft(null);
@@ -1581,22 +1645,30 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Tip</label>
-              <select value={recurringDraft.entry_type} onChange={(event) => setRecurringDraft({ ...recurringDraft, entry_type: event.target.value as FinanceEntryType })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                <option value="expense">Cheltuială</option>
-                <option value="income">Venit</option>
-              </select>
+              <FinanceSelect
+                value={recurringDraft.entry_type}
+                onChange={(nextValue) => setRecurringDraft({ ...recurringDraft, entry_type: nextValue as FinanceEntryType })}
+                options={[
+                  { value: "expense", label: "Cheltuială" },
+                  { value: "income", label: "Venit" },
+                ]}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Card / cont</label>
-              <select value={recurringDraft.account_code} onChange={(event) => setRecurringDraft({ ...recurringDraft, account_code: event.target.value as FinanceAccountCode })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                {FINANCE_ACCOUNTS.map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
-              </select>
+              <FinanceSelect
+                value={recurringDraft.account_code}
+                onChange={(nextValue) => setRecurringDraft({ ...recurringDraft, account_code: nextValue as FinanceAccountCode })}
+                options={FINANCE_ACCOUNTS.map((account) => ({ value: account.code, label: account.label }))}
+              />
             </div>
             <div className="md:col-span-2">
               <label className="mb-1 block text-xs text-white/60">Categorie</label>
-              <select value={recurringDraft.category} onChange={(event) => setRecurringDraft({ ...recurringDraft, category: event.target.value as FinanceCategory })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
-              </select>
+              <FinanceSelect
+                value={recurringDraft.category}
+                onChange={(nextValue) => setRecurringDraft({ ...recurringDraft, category: nextValue as FinanceCategory })}
+                options={financeCategories.map((category) => ({ value: category.code, label: category.label }))}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Sumă (RON)</label>
@@ -1604,10 +1676,14 @@ export function PersonalFinanceManager() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-white/60">Repetare</label>
-              <select value={recurringDraft.frequency} onChange={(event) => setRecurringDraft({ ...recurringDraft, frequency: event.target.value as FinanceRecurrenceFrequency })} className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm">
-                <option value="monthly">Lunar</option>
-                <option value="daily">Zilnic</option>
-              </select>
+              <FinanceSelect
+                value={recurringDraft.frequency}
+                onChange={(nextValue) => setRecurringDraft({ ...recurringDraft, frequency: nextValue as FinanceRecurrenceFrequency })}
+                options={[
+                  { value: "monthly", label: "Lunar" },
+                  { value: "daily", label: "Zilnic" },
+                ]}
+              />
             </div>
             {recurringDraft.frequency === "monthly" && (
               <div className="md:col-span-2">
@@ -1641,7 +1717,7 @@ export function PersonalFinanceManager() {
 
         {overrideDraft && (
           <div
-            className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/75 p-3 sm:items-center sm:p-6"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget && !savingOverride) setOverrideDraft(null);
@@ -1680,11 +1756,12 @@ export function PersonalFinanceManager() {
                 </label>
                 <label className="text-xs text-white/60 sm:col-span-2">
                   Card
-                  <select value={overrideDraft.account_code} onChange={(event) => setOverrideDraft({ ...overrideDraft, account_code: event.target.value as FinanceAccountCode })} className="mt-1 block w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white">
-                    {FINANCE_ACCOUNTS.map((account) => (
-                      <option key={account.code} value={account.code}>{account.label}</option>
-                    ))}
-                  </select>
+                  <FinanceSelect
+                    className="mt-1"
+                    value={overrideDraft.account_code}
+                    onChange={(nextValue) => setOverrideDraft({ ...overrideDraft, account_code: nextValue as FinanceAccountCode })}
+                    options={FINANCE_ACCOUNTS.map((account) => ({ value: account.code, label: account.label }))}
+                  />
                 </label>
               </div>
               <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
@@ -1706,7 +1783,7 @@ export function PersonalFinanceManager() {
 
         {settingsOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setSettingsOpen(false);
@@ -1731,16 +1808,6 @@ export function PersonalFinanceManager() {
                 </button>
               </div>
           <section className="p-4 sm:p-5">
-          {error && (
-            <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-              {error}
-            </div>
-          )}
-          {notice && !error && (
-            <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
-              {notice}
-            </div>
-          )}
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Conturi și solduri de pornire</h2>
@@ -1854,7 +1921,7 @@ export function PersonalFinanceManager() {
 
         {categoriesOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setCategoriesOpen(false);
@@ -1879,38 +1946,23 @@ export function PersonalFinanceManager() {
                 </button>
               </div>
               <div className="p-4 sm:p-5">
-                {error && (
-                  <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                    {error}
-                  </div>
-                )}
-                {notice && !error && (
-                  <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
-                    {notice}
-                  </div>
-                )}
                 {categoryDraft && (
                   <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-cyan-300/15 bg-cyan-400/[0.035] p-3">
-                    <label className="text-xs text-white/55">
+                    <label className="w-full text-xs text-white/55 sm:flex-1">
                       Nume categorie
-                      <span className="relative mt-1 inline-block max-w-full align-top">
-                        <span aria-hidden="true" className="pointer-events-none invisible block whitespace-pre px-3 py-2 text-sm">
-                          {categoryDraft.label || "Ex. Animale"}
-                        </span>
-                        <input
-                          autoFocus
-                          value={categoryDraft.label}
-                          onChange={(event) => setCategoryDraft({ ...categoryDraft, label: event.target.value })}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              void saveCategory();
-                            }
-                          }}
-                          className="absolute inset-0 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-                          placeholder="Ex. Animale"
-                        />
-                      </span>
+                      <input
+                        autoFocus
+                        value={categoryDraft.label}
+                        onChange={(event) => setCategoryDraft({ ...categoryDraft, label: event.target.value })}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void saveCategory();
+                          }
+                        }}
+                        className="mt-1 block w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
+                        placeholder="Ex. Animale"
+                      />
                     </label>
                     <button
                       type="button"
@@ -1982,7 +2034,7 @@ export function PersonalFinanceManager() {
 
         {comparisonsOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setComparisonsOpen(false);
@@ -2147,7 +2199,7 @@ export function PersonalFinanceManager() {
 
         {recurringOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setRecurringOpen(false);
@@ -2172,16 +2224,6 @@ export function PersonalFinanceManager() {
                 </button>
               </div>
           <section className="p-4 sm:p-5">
-          {error && (
-            <div role="alert" className="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-              {error}
-            </div>
-          )}
-          {notice && !error && (
-            <div role="status" className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
-              {notice}
-            </div>
-          )}
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Plăți recurente și estimări</h2>
@@ -2235,56 +2277,78 @@ export function PersonalFinanceManager() {
               <h2 className="text-lg font-semibold">Calendar financiar · dec. 2026 – dec. 2027</h2>
               <p className="mt-1 text-xs text-white/50">Alege o zi pentru a vedea tranzacțiile și soldurile pe fiecare card, într-un panel adaptat la ecran.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button type="button" onClick={expandVisibleMonths} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">
                 Extinde lunile
               </button>
               <button type="button" onClick={collapseVisibleMonths} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">
                 Restrânge lunile
               </button>
+              <button type="button" onClick={expandVisibleDays} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">
+                Extinde zilele
+              </button>
+              <button type="button" onClick={collapseVisibleDays} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">
+                Restrânge zilele
+              </button>
             </div>
           </div>
 
           <div className="flex flex-wrap items-end gap-3 border-b border-white/[0.07] bg-white/[0.015] px-4 py-3 sm:px-5">
             <label className="text-xs text-white/55">
+              Căutare
+              <input
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  expandSearchMatches(event.target.value.trim().toLowerCase());
+                }}
+                placeholder="Denumire sau sumă"
+                className="mt-1 block min-w-44 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-white/30"
+              />
+            </label>
+            <div className="text-xs text-white/55">
               Card
-              <select
+              <FinanceSelect
+                className="mt-1 min-w-36"
                 value={accountFilter}
-                onChange={(event) => setAccountFilter(event.target.value)}
-                className="mt-1 block min-w-36 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-              >
-                <option value="all">Toate cardurile</option>
-                {FINANCE_ACCOUNTS.map((account) => <option key={account.code} value={account.code}>{account.label}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-white/55">
+                onChange={setAccountFilter}
+                options={[
+                  { value: "all", label: "Toate cardurile" },
+                  ...FINANCE_ACCOUNTS.map((account) => ({ value: account.code, label: account.label })),
+                ]}
+              />
+            </div>
+            <div className="text-xs text-white/55">
               Categorie
-              <select
+              <FinanceSelect
+                className="mt-1 min-w-40"
                 value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-                className="mt-1 block min-w-40 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-              >
-                <option value="all">Toate categoriile</option>
-                {financeCategories.map((category) => <option key={category.code} value={category.code}>{category.label}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-white/55">
+                onChange={setCategoryFilter}
+                options={[
+                  { value: "all", label: "Toate categoriile" },
+                  ...financeCategories.map((category) => ({ value: category.code, label: category.label })),
+                ]}
+              />
+            </div>
+            <div className="text-xs text-white/55">
               Tip
-              <select
+              <FinanceSelect
+                className="mt-1 min-w-36"
                 value={entryTypeFilter}
-                onChange={(event) => setEntryTypeFilter(event.target.value as FinanceEntryType | "all")}
-                className="mt-1 block min-w-36 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-              >
-                <option value="all">Toate mișcările</option>
-                <option value="income">Doar intrări</option>
-                <option value="expense">Doar cheltuieli</option>
-                <option value="transfer">Doar transferuri</option>
-              </select>
-            </label>
+                onChange={(nextValue) => setEntryTypeFilter(nextValue as FinanceEntryType | "all")}
+                options={[
+                  { value: "all", label: "Toate mișcările" },
+                  { value: "income", label: "Doar intrări" },
+                  { value: "expense", label: "Doar cheltuieli" },
+                  { value: "transfer", label: "Doar transferuri" },
+                ]}
+              />
+            </div>
             {activeTransactionFilters && (
               <button
                 type="button"
                 onClick={() => {
+                  setSearchTerm("");
                   setAccountFilter("all");
                   setCategoryFilter("all");
                   setEntryTypeFilter("all");
@@ -2429,14 +2493,17 @@ export function PersonalFinanceManager() {
                                     >
                                       + Adaugă pe {account.label}
                                     </button>
-                                    {accountActivities.map((activity) => (
-                                      <span key={activity.id} className="group flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2 py-1 text-[11px]">
+                                    {accountActivities.map((activity) => {
+                                      const titleMatch = searchQuery !== "" && activity.title.toLowerCase().includes(searchQuery);
+                                      const amountMatch = searchQuery !== "" && Math.abs(activity.amount).toString().includes(searchQuery);
+                                      return (
+                                      <span key={activity.id} className={`group flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] ${titleMatch || amountMatch ? "bg-amber-400/10 ring-1 ring-amber-300/30" : "bg-white/[0.03]"}`}>
                                         <span className="flex min-w-0 items-center gap-1.5">
-                                          <span className="truncate text-white/70">{activity.title}</span>
+                                          <span className={`truncate ${titleMatch ? "rounded bg-amber-300/25 px-1 text-amber-100" : "text-white/70"}`}>{activity.title}</span>
                                           {activity.planned && <span title="Tranzacție recurentă" className="shrink-0 text-[9px] font-semibold text-cyan-300">(R)</span>}
                                         </span>
                                         <span className="flex shrink-0 items-center gap-1.5">
-                                          <span className={`font-semibold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                          <span className={`font-semibold ${amountMatch ? "rounded bg-amber-300/25 px-1 text-amber-100" : activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
                                             {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
                                           </span>
                                           {activity.planned && activity.recurring_payment_id ? (
@@ -2521,7 +2588,8 @@ export function PersonalFinanceManager() {
                                           ) : null}
                                         </span>
                                       </span>
-                                    ))}
+                                      );
+                                    })}
                                   </span>
                                   );
                                 })}
@@ -2545,7 +2613,7 @@ export function PersonalFinanceManager() {
 
         {selectedDay && (
           <div
-            className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex justify-end bg-black/70"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setSelectedDayDate(null);
@@ -2695,17 +2763,16 @@ export function PersonalFinanceManager() {
                                     {activity.entry_type !== "transfer" && (
                                     <label className="flex items-center gap-1.5 text-xs text-white/45">
                                       Mută pe
-                                      <select
+                                      <FinanceSelect
+                                        className="w-auto"
                                         value={activity.account_code}
                                         disabled={movingEntryId === activity.id}
-                                        onChange={(event) => void moveEntryToAccount(activity.id, event.target.value)}
-                                        className="max-w-32 rounded-md border border-white/10 bg-slate-900 px-2 py-1 text-xs text-white"
-                                        aria-label={`Mută ${activity.title} pe alt card`}
-                                      >
-                                        {FINANCE_ACCOUNTS.map((targetAccount) => (
-                                          <option key={targetAccount.code} value={targetAccount.code}>{targetAccount.label}</option>
-                                        ))}
-                                      </select>
+                                        onChange={(nextValue) => void moveEntryToAccount(activity.id, nextValue)}
+                                        buttonClassName="flex items-center justify-between gap-1.5 rounded-md border border-white/10 bg-slate-900 px-2 py-1 text-left text-xs text-white transition hover:border-white/25 disabled:opacity-50"
+                                        menuClassName="min-w-40 py-0.5"
+                                        ariaLabel={`Mută ${activity.title} pe alt card`}
+                                        options={FINANCE_ACCOUNTS.map((targetAccount) => ({ value: targetAccount.code, label: targetAccount.label }))}
+                                      />
                                     </label>
                                     )}
                                     <button
@@ -2761,7 +2828,7 @@ export function PersonalFinanceManager() {
 
       {confirmState && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setConfirmState(null);
@@ -2798,6 +2865,9 @@ export function PersonalFinanceManager() {
           </div>
         </div>
       )}
+
+      {error && <FinanceToast kind="error" message={error} onDismiss={() => setError(null)} />}
+      {!error && notice && <FinanceToast kind="success" message={notice} onDismiss={() => setNotice(null)} />}
     </div>
   );
 }

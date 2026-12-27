@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import AppVersion from "@/components/AppVersion";
 import { useAuth } from "@/app/context/useAuth";
 import { AdminReviewNotifier } from "@/components/admin-review-notifier/AdminReviewNotifier";
 
@@ -26,7 +25,6 @@ export default function LayoutShell({
       <main className="flex-1">{children}</main>
 
       {!hideChrome && <Footer />}
-      <AppVersion />
     </>
   );
 }
