@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/app/context/useAuth";
@@ -83,6 +84,9 @@ interface OverrideDraft {
   title: string;
   base_amount: number;
   actual_amount: string;
+  moved_to_date: string;
+  account_code: FinanceAccountCode;
+  base_account_code: FinanceAccountCode;
 }
 
 interface DailyProjection {
@@ -90,6 +94,7 @@ interface DailyProjection {
   activities: FinanceActivity[];
   flow: Record<FinanceAccountCode, number>;
   startBalance: Record<FinanceAccountCode, number>;
+  actualBalance: Record<FinanceAccountCode, number>;
   balance: Record<FinanceAccountCode, number>;
   snapshots: FinanceBalanceSnapshot[];
 }
@@ -135,6 +140,17 @@ function formatDate(value: string) {
     day: "2-digit",
     month: "short",
   });
+}
+
+const ACCOUNT_BALANCE_CLASS: Record<string, string> = {
+  ing: "border-orange-400/50 bg-orange-400/[0.06]",
+  bt: "border-yellow-400/50 bg-yellow-400/[0.06]",
+  revolut: "border-sky-400/50 bg-sky-400/[0.06]",
+  cash: "border-emerald-400/50 bg-emerald-400/[0.06]",
+};
+
+function accountBalanceClass(code: string) {
+  return ACCOUNT_BALANCE_CLASS[code] ?? "border-white/10 bg-white/[0.04]";
 }
 
 function getLocalDate() {
@@ -219,7 +235,9 @@ export function PersonalFinanceManager() {
   const [importingCsv, setImportingCsv] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [monthFilter, setMonthFilter] = useState("2026-12");
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [selectedMonths, setSelectedMonths] = useState<string[]>(["2026-12"]);
+  const [monthsMenuOpen, setMonthsMenuOpen] = useState(false);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set(["2026-12"]));
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
@@ -257,7 +275,7 @@ export function PersonalFinanceManager() {
         .order("payment_day", { ascending: true }),
       supabase
         .from("personal_finance_occurrence_overrides")
-        .select("id, recurring_payment_id, occurrence_date, actual_amount")
+        .select("id, recurring_payment_id, occurrence_date, actual_amount, moved_to_date, account_code, deleted")
         .eq("user_id", userId),
       supabase
         .from("personal_finance_balance_snapshots")
@@ -410,6 +428,23 @@ export function PersonalFinanceManager() {
       currentBalance[account.code] = Number(accounts[account.code]) || 0;
     }
 
+    // Latest explicitly entered balance ("sold actual") per account, carried
+    // forward: snapshots are the source of truth once they exist.
+    const actualByDate = {} as Record<string, Record<FinanceAccountCode, number>>;
+    const latestActual = { ...currentBalance };
+    const snapshotsByDate = new Map<string, FinanceBalanceSnapshot[]>();
+    for (const snapshot of balanceSnapshots) {
+      const daySnapshots = snapshotsByDate.get(snapshot.snapshot_date) ?? [];
+      daySnapshots.push(snapshot);
+      snapshotsByDate.set(snapshot.snapshot_date, daySnapshots);
+    }
+    for (const date of getDateRange(FINANCE_START, FINANCE_END)) {
+      for (const snapshot of snapshotsByDate.get(date) ?? []) {
+        latestActual[snapshot.account_code] = Number(snapshot.balance);
+      }
+      actualByDate[date] = { ...latestActual };
+    }
+
     return getDateRange(FINANCE_START, FINANCE_END).map((date): DailyProjection => {
       const dayActivities = byDate.get(date) ?? [];
       const startBalance = { ...currentBalance };
@@ -439,17 +474,34 @@ export function PersonalFinanceManager() {
         flow,
         startBalance,
         balance: { ...currentBalance },
+        actualBalance: actualByDate[date],
         snapshots: balanceSnapshots.filter((snapshot) => snapshot.snapshot_date === date),
       };
     });
   }, [activities, accounts, balanceSnapshots, FINANCE_ACCOUNTS]);
 
   const visibleDays = useMemo(
-    () => monthFilter === "all"
+    () => selectedMonths.length === 0
       ? dailyProjections
-      : dailyProjections.filter((day) => day.date.slice(0, 7) === monthFilter),
-    [dailyProjections, monthFilter],
+      : dailyProjections.filter((day) => selectedMonths.includes(day.date.slice(0, 7))),
+    [dailyProjections, selectedMonths],
   );
+
+  // Representative month for comparisons: the latest selected month, or the
+  // last month of the full range when everything is selected.
+  const trendMonth = useMemo(() =>
+    selectedMonths.length
+      ? [...selectedMonths].sort()[selectedMonths.length - 1]
+      : FINANCE_END.slice(0, 7),
+    [selectedMonths]);
+
+  const periodLabel = selectedMonths.length === 0
+    ? "Toate lunile"
+    : selectedMonths.length === 1
+      ? CALENDAR_MONTHS.find((month) => month.value === selectedMonths[0])?.label ?? selectedMonths[0]
+      : `${selectedMonths.length} luni selectate`;
+
+  const trendMonthLabel = CALENDAR_MONTHS.find((month) => month.value === trendMonth)?.label ?? trendMonth;
 
   const visibleMonthGroups = useMemo(() => {
     const groups = new Map<string, DailyProjection[]>();
@@ -600,7 +652,7 @@ export function PersonalFinanceManager() {
   };
 
   const monthlyTrend = useMemo(() => {
-    const previousDate = new Date(`${monthFilter}-01T12:00:00Z`);
+    const previousDate = new Date(`${trendMonth}-01T12:00:00Z`);
     previousDate.setUTCMonth(previousDate.getUTCMonth() - 1);
     const previousMonth = previousDate.toISOString().slice(0, 7);
 
@@ -624,10 +676,10 @@ export function PersonalFinanceManager() {
 
     return {
       previousMonth,
-      current: summarize(monthFilter),
+      current: summarize(trendMonth),
       previous: summarize(previousMonth),
     };
-  }, [activities, monthFilter, financeCategories]);
+  }, [activities, trendMonth, financeCategories]);
 
   const elapsedDays = visibleDays.filter((day) => day.date <= getLocalDate()).length;
   const foodTotals = categoryTotals.get("food") ?? { actual: 0, planned: 0 };
@@ -763,8 +815,11 @@ export function PersonalFinanceManager() {
       setError("Categoriile Mâncare, Combustibil și Altele sunt păstrate pentru rapoarte și importuri.");
       return;
     }
-    if (!window.confirm(`Ștergi categoria „${category.label}”?`)) return;
+    requestConfirm(`Ștergi categoria „${category.label}"?`, () => void deleteCategoryConfirmed(category));
+  };
 
+  const deleteCategoryConfirmed = async (category: FinanceCategoryOption) => {
+    if (!user?.id) return;
     setSavingCategory(true);
     setError(null);
     const [entryUsage, recurringUsage] = await Promise.all([
@@ -911,14 +966,19 @@ export function PersonalFinanceManager() {
     }
   };
 
-  const importCsvData = async () => {
+  const importCsvData = () => {
     if (!user?.id || !importDraft) return;
     const { preview } = importDraft;
     const plannedCount = preview.entries.filter((entry) => entry.is_planned).length;
-    const confirmed = window.confirm(
-      `Importă ${preview.entries.length} tranzacții (${plannedCount} planificate) și ${preview.snapshots.length} solduri de referință din „${importDraft.file_name}”? Soldurile inițiale vor fi înlocuite cu cele din fișier; datele existente nu vor fi șterse.`,
+    requestConfirm(
+      `Importă ${preview.entries.length} tranzacții (${plannedCount} planificate) și ${preview.snapshots.length} solduri de referință din „${importDraft.file_name}"? Soldurile inițiale vor fi înlocuite cu cele din fișier; datele existente nu vor fi șterse.`,
+      () => void importCsvConfirmed(),
     );
-    if (!confirmed) return;
+  };
+
+  const importCsvConfirmed = async () => {
+    if (!user?.id || !importDraft) return;
+    const { preview } = importDraft;
 
     setImportingCsv(true);
     setError(null);
@@ -1056,8 +1116,31 @@ export function PersonalFinanceManager() {
       return;
     }
 
+    const movedToDate = overrideDraft.moved_to_date === overrideDraft.occurrence_date
+      ? ""
+      : overrideDraft.moved_to_date;
+    if (movedToDate && (movedToDate < FINANCE_START || movedToDate > FINANCE_END)) {
+      setError("Data nouă trebuie să fie în intervalul estimărilor.");
+      return;
+    }
+
     setSavingOverride(true);
     setError(null);
+
+    // When moving an occurrence to another date, drop any stale row pointing
+    // at the old scheduled date so it does not linger there twice.
+    const { error: clearError } = await supabase
+      .from("personal_finance_occurrence_overrides")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("recurring_payment_id", overrideDraft.recurring_payment_id)
+      .eq("moved_to_date", overrideDraft.occurrence_date);
+    if (clearError) {
+      setSavingOverride(false);
+      setError(clearError.message);
+      return;
+    }
+
     const { error: saveError } = await supabase
       .from("personal_finance_occurrence_overrides")
       .upsert(
@@ -1066,6 +1149,9 @@ export function PersonalFinanceManager() {
           recurring_payment_id: overrideDraft.recurring_payment_id,
           occurrence_date: overrideDraft.occurrence_date,
           actual_amount: actualAmount,
+          moved_to_date: movedToDate || null,
+          account_code: overrideDraft.account_code === overrideDraft.base_account_code ? null : overrideDraft.account_code,
+          deleted: false,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "recurring_payment_id,occurrence_date" },
@@ -1078,7 +1164,9 @@ export function PersonalFinanceManager() {
     }
 
     setOverrideDraft(null);
-    setNotice("Suma pentru această zi a fost actualizată; recurența de bază a rămas neschimbată.");
+    setNotice(movedToDate
+      ? "Apariția a fost mutată pe data aleasă; recurența de bază a rămas neschimbată."
+      : "Suma pentru această zi a fost actualizată; recurența de bază a rămas neschimbată.");
     await loadFinance();
   };
 
@@ -1104,6 +1192,36 @@ export function PersonalFinanceManager() {
     await loadFinance();
   };
 
+  const deleteOccurrenceOverride = async (activity: FinanceActivity) => {
+    if (!user?.id || !activity.recurring_payment_id) return;
+    setSavingOverride(true);
+    setError(null);
+    const { error: saveError } = await supabase
+      .from("personal_finance_occurrence_overrides")
+      .upsert(
+        {
+          user_id: user.id,
+          recurring_payment_id: activity.recurring_payment_id,
+          occurrence_date: activity.moved_from_date ?? activity.date,
+          actual_amount: activity.base_amount ?? activity.amount,
+          moved_to_date: null,
+          deleted: true,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "recurring_payment_id,occurrence_date" },
+      );
+    setSavingOverride(false);
+
+    if (saveError) {
+      setError(saveError.message);
+      return;
+    }
+
+    setOverrideDraft(null);
+    setNotice("Apariția a fost anulată; recurența de bază a rămas neschimbată.");
+    await loadFinance();
+  };
+
   const moveEntryToAccount = async (entryId: string, accountCode: FinanceAccountCode) => {
     if (!user?.id) return;
 
@@ -1126,8 +1244,12 @@ export function PersonalFinanceManager() {
     await loadFinance();
   };
 
+  const requestConfirm = (message: string, onConfirm: () => void) => {
+    setConfirmState({ message, onConfirm });
+  };
+
   const deleteEntry = async (entryId: string) => {
-    if (!user?.id || !window.confirm("Ștergi această tranzacție?")) return;
+    if (!user?.id) return;
     const { error: deleteError } = await supabase
       .from("personal_finance_entries")
       .delete()
@@ -1144,7 +1266,7 @@ export function PersonalFinanceManager() {
   };
 
   const deleteRecurringPayment = async (paymentId: string) => {
-    if (!user?.id || !window.confirm("Ștergi această plată recurentă?")) return;
+    if (!user?.id) return;
     const { error: deleteError } = await supabase
       .from("personal_finance_recurring_payments")
       .delete()
@@ -1207,6 +1329,12 @@ export function PersonalFinanceManager() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              href="/financiar/statistici"
+              className="rounded-lg border border-cyan-300/30 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/10"
+            >
+              Statistici →
+            </Link>
             <label className="cursor-pointer rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-400/15">
               <input
                 type="file"
@@ -1249,18 +1377,55 @@ export function PersonalFinanceManager() {
             <p className="text-sm font-semibold text-cyan-100">Perioada analizată</p>
             <p className="mt-0.5 text-xs text-white/45">Actualizează sumarul, graficele și calendarul.</p>
           </div>
-          <select
-            aria-label="Perioada analizată"
-            value={monthFilter}
-            onChange={(event) => {
-              const nextMonth = event.target.value;
-              setMonthFilter(nextMonth);
-              setExpandedMonths(new Set([nextMonth]));
-            }}
-            className="rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white"
-          >
-            {CALENDAR_MONTHS.map((month) => <option key={month.value} value={month.value}>{month.label}</option>)}
-          </select>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Perioada analizată"
+              aria-expanded={monthsMenuOpen}
+              onClick={() => setMonthsMenuOpen((open) => !open)}
+              className="rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white hover:border-cyan-300/30"
+            >
+              {periodLabel} ▾
+            </button>
+            {monthsMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMonthsMenuOpen(false)} aria-hidden="true" />
+                <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-white/10 bg-slate-950 p-2 shadow-2xl">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-white/80 hover:bg-white/5">
+                    <input
+                      type="checkbox"
+                      checked={selectedMonths.length === 0}
+                      onChange={(event) => {
+                        const next = event.target.checked ? [] : ["2026-12"];
+                        setSelectedMonths(next);
+                        setExpandedMonths(new Set(next.length ? next : ["2026-12"]));
+                      }}
+                      className="accent-cyan-400"
+                    />
+                    Toate lunile
+                  </label>
+                  <div className="my-1 border-t border-white/10" />
+                  {CALENDAR_MONTHS.map((month) => (
+                    <label key={month.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-white/80 hover:bg-white/5">
+                      <input
+                        type="checkbox"
+                        checked={selectedMonths.includes(month.value)}
+                        onChange={(event) => {
+                          const next = event.target.checked
+                            ? [...selectedMonths, month.value]
+                            : selectedMonths.filter((value) => value !== month.value);
+                          setSelectedMonths(next);
+                          setExpandedMonths(new Set(next.length ? next : ["2026-12"]));
+                        }}
+                        className="accent-cyan-400"
+                      />
+                      {month.label}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         <section aria-label="Sumar financiar" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -1278,7 +1443,7 @@ export function PersonalFinanceManager() {
           </article>
           <article className="rounded-2xl border border-emerald-300/15 bg-emerald-400/[0.035] p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-200/70">
-              Intrări · {CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter}
+              Intrări · {periodLabel}
             </p>
             <p className="mt-2 text-xl font-bold text-emerald-300">{formatMoney(topSummary.actualIncome)}</p>
             <p className="mt-1 text-xs text-emerald-100/55">Efectiv</p>
@@ -1289,7 +1454,7 @@ export function PersonalFinanceManager() {
           </article>
           <article className="rounded-2xl border border-rose-300/15 bg-rose-400/[0.035] p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-rose-200/70">
-              Cheltuieli · {CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter}
+              Cheltuieli · {periodLabel}
             </p>
             <p className="mt-2 text-xl font-bold text-rose-300">{formatMoney(topSummary.actualExpenses)}</p>
             <p className="mt-1 text-xs text-rose-100/55">Efectiv</p>
@@ -1532,27 +1697,68 @@ export function PersonalFinanceManager() {
         )}
 
         {overrideDraft && (
-          <form onSubmit={saveOccurrenceOverride} className="flex flex-wrap items-end gap-4 rounded-2xl border border-amber-300/20 bg-slate-950/70 p-5">
-            <div className="min-w-52 flex-1">
-              <p className="text-sm font-semibold">Ajustează doar această apariție</p>
-              <p className="mt-1 text-xs text-white/50">{overrideDraft.title} · {formatDate(overrideDraft.occurrence_date)} · estimat {formatMoney(overrideDraft.base_amount)}</p>
-            </div>
-            <label className="text-xs text-white/60">
-              Suma reală (RON)
-              <input autoFocus required type="number" min="0" step="0.01" value={overrideDraft.actual_amount} onChange={(event) => setOverrideDraft({ ...overrideDraft, actual_amount: event.target.value })} className="mt-1 block w-40 rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white" />
-            </label>
-            <button disabled={savingOverride} className="rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">
-              {savingOverride ? "Se salvează..." : "Salvează suma"}
-            </button>
-            {overrideDraft.actual_amount !== String(overrideDraft.base_amount) && (
-              <button type="button" disabled={savingOverride} onClick={() => void resetOccurrenceOverride()} className="rounded-lg px-3 py-2 text-sm text-cyan-200 hover:bg-cyan-400/10 disabled:opacity-50">
-                Revino la estimare
-              </button>
-            )}
-            <button type="button" onClick={() => setOverrideDraft(null)} className="rounded-lg px-3 py-2 text-sm text-white/60 hover:bg-white/10">
-              Anulează
-            </button>
-          </form>
+          <div
+            className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !savingOverride) setOverrideDraft(null);
+            }}
+          >
+            <form
+              onSubmit={saveOccurrenceOverride}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="finance-override-title"
+              className="w-full max-w-md rounded-2xl border border-amber-300/20 bg-slate-950 p-5 shadow-2xl"
+            >
+              <h2 id="finance-override-title" className="text-lg font-bold text-white">Editează apariția</h2>
+              <p className="mt-1 text-xs leading-relaxed text-white/50">
+                {overrideDraft.title} · programat {formatDate(overrideDraft.occurrence_date)} · estimat {formatMoney(overrideDraft.base_amount)}
+                {overrideDraft.moved_to_date !== overrideDraft.occurrence_date && (
+                  <span className="text-amber-200"> · mutată pe {formatDate(overrideDraft.moved_to_date)}</span>
+                )}
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="text-xs text-white/60">
+                  Suma reală (RON)
+                  <input autoFocus required type="number" min="0" step="0.01" value={overrideDraft.actual_amount} onChange={(event) => setOverrideDraft({ ...overrideDraft, actual_amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white" />
+                </label>
+                <label className="text-xs text-white/60">
+                  Data apariției
+                  <input
+                    required
+                    type="date"
+                    min={FINANCE_START}
+                    max={FINANCE_END}
+                    value={overrideDraft.moved_to_date}
+                    onChange={(event) => setOverrideDraft({ ...overrideDraft, moved_to_date: event.target.value })}
+                    className="mt-1 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+                <label className="text-xs text-white/60 sm:col-span-2">
+                  Card
+                  <select value={overrideDraft.account_code} onChange={(event) => setOverrideDraft({ ...overrideDraft, account_code: event.target.value as FinanceAccountCode })} className="mt-1 block w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white">
+                    {FINANCE_ACCOUNTS.map((account) => (
+                      <option key={account.code} value={account.code}>{account.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <button type="button" onClick={() => setOverrideDraft(null)} className="rounded-lg px-3 py-2 text-sm text-white/60 hover:bg-white/10">
+                  Anulează
+                </button>
+                {(overrideDraft.actual_amount !== String(overrideDraft.base_amount) || overrideDraft.moved_to_date !== overrideDraft.occurrence_date || overrideDraft.account_code !== overrideDraft.base_account_code) && (
+                  <button type="button" disabled={savingOverride} onClick={() => void resetOccurrenceOverride()} className="rounded-lg px-3 py-2 text-sm text-cyan-200 hover:bg-cyan-400/10 disabled:opacity-50">
+                    Revino la estimare
+                  </button>
+                )}
+                <button disabled={savingOverride} className="rounded-lg bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">
+                  {savingOverride ? "Se salvează..." : "Salvează"}
+                </button>
+              </div>
+            </form>
+          </div>
         )}
 
         <details className="group overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65">
@@ -1678,7 +1884,7 @@ export function PersonalFinanceManager() {
             <span>
               <span className="block font-semibold">Statistici și comparații</span>
               <span className="mt-1 block text-xs text-white/45">
-                Categorii și tendințe pentru {CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter}.
+                Categorii și tendințe pentru {periodLabel}.
               </span>
             </span>
             <span className="text-xs text-cyan-200 group-open:rotate-90">›</span>
@@ -1802,7 +2008,7 @@ export function PersonalFinanceManager() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Tendințe lunare comparative</h2>
-              <p className="mt-1 text-xs text-white/50">Comparație pentru {CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter} cu luna precedentă, pe baza tranzacțiilor efective.</p>
+              <p className="mt-1 text-xs text-white/50">Comparație pentru {trendMonthLabel} cu luna precedentă, pe baza tranzacțiilor efective.</p>
             </div>
           </div>
 
@@ -1823,7 +2029,7 @@ export function PersonalFinanceManager() {
                       <p className="mt-1 text-xs text-white/40">
                         {CALENDAR_MONTHS.find((month) => month.value === monthlyTrend.previousMonth)?.label ?? monthlyTrend.previousMonth}
                         {" → "}
-                        {CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter}
+                        {trendMonthLabel}
                       </p>
                     </div>
                     <span className={`rounded-lg px-2 py-1 text-xs font-bold ${change.startsWith("+") ? "bg-emerald-400/10 text-emerald-300" : change.startsWith("-") ? "bg-rose-400/10 text-rose-300" : "bg-white/[0.06] text-white/60"}`}>
@@ -1833,7 +2039,7 @@ export function PersonalFinanceManager() {
                   <div className="mt-4 space-y-3">
                     <div>
                       <div className="mb-1 flex justify-between text-xs text-white/50">
-                        <span>{CALENDAR_MONTHS.find((month) => month.value === monthFilter)?.label ?? monthFilter}</span>
+                        <span>{trendMonthLabel}</span>
                         <span className={metric.text}>{formatMoney(current)}</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
@@ -1943,7 +2149,7 @@ export function PersonalFinanceManager() {
                       end_date: payment.end_date ?? "",
                       is_active: payment.is_active,
                     })} className="rounded-lg px-3 py-1.5 text-xs text-cyan-200 hover:bg-cyan-400/10">Editează</button>
-                    <button type="button" onClick={() => void deleteRecurringPayment(payment.id)} className="rounded-lg px-3 py-1.5 text-xs text-red-300 hover:bg-red-400/10">Șterge</button>
+                    <button type="button" onClick={() => requestConfirm("Ștergi această plată recurentă? Va fi eliminată din calendar pe tot parcursul.", () => void deleteRecurringPayment(payment.id))} className="rounded-lg px-3 py-1.5 text-xs text-red-300 hover:bg-red-400/10">Șterge</button>
                   </div>
                 </article>
               ))}
@@ -2034,6 +2240,8 @@ export function PersonalFinanceManager() {
                   .map((day) => ({ day, activities: getFilteredActivities(day) }))
                   .filter(({ activities: dayActivities }) => !activeTransactionFilters || dayActivities.length > 0);
                 const monthActivities = matchingDays.flatMap(({ activities: dayActivities }) => dayActivities);
+                // Index by date so a day can be compared with the previous day's ending balance per card.
+                const dayIndex = new Map(dailyProjections.map((projection) => [projection.date, projection]));
                 if (activeTransactionFilters && monthActivities.length === 0) return null;
                 return (
                 <section key={month} className="overflow-hidden rounded-xl border border-white/[0.08]">
@@ -2067,34 +2275,173 @@ export function PersonalFinanceManager() {
                         const net = dayActivities.reduce((total, activity) => total + signedAmount(activity), 0);
                         const isToday = day.date === getLocalDate();
                         return (
-                          <button
+                          <div
                             key={day.date}
-                            type="button"
-                            onClick={() => setSelectedDayDate(day.date)}
-                            className={`grid w-full grid-cols-1 gap-3 px-4 py-3 text-left transition hover:bg-cyan-300/[0.045] sm:grid-cols-[minmax(150px,1fr)_repeat(3,minmax(110px,auto))] sm:items-center ${isToday ? "border-l-2 border-cyan-300/70 bg-cyan-400/[0.08]" : "border-l-2 border-l-transparent"}`}
+                            className={`px-4 py-2 transition ${isToday ? "border-l-2 border-cyan-300/70 bg-cyan-400/[0.08]" : "border-l-2 border-l-transparent"}`}
                           >
-                            <span className="flex items-center justify-between gap-3 sm:block">
-                              <span className={`font-medium ${isToday ? "text-cyan-100" : "text-white/90"}`}>
-                                {formatDate(day.date)}
-                                {isToday && <span className="ml-2 rounded-full bg-cyan-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">Azi</span>}
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleDay(day.date)}
+                                className="flex min-w-36 flex-col gap-0.5 text-left"
+                                aria-expanded={expandedDays.has(day.date)}
+                              >
+                                <span className={`font-medium ${isToday ? "text-cyan-100" : "text-white/90"}`}>
+                                  <span className="mr-1 text-xs text-cyan-300">{expandedDays.has(day.date) ? "▾" : "▸"}</span>
+                                  {formatDate(day.date)}
+                                  {isToday && <span className="ml-2 rounded-full bg-cyan-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">Azi</span>}
+                                </span>
+                                <span className="text-[11px] text-white/40">{dayActivities.length} tranzacții</span>
+                              </button>
+                              <span className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-[repeat(4,minmax(0,1fr))]">
+                                {FINANCE_ACCOUNTS.map((account) => {
+                                  const prevDate = new Date(Date.parse(day.date + "T00:00:00Z"));
+                                  prevDate.setUTCDate(prevDate.getUTCDate() - 1);
+                                  const prevDay = dayIndex.get(prevDate.toISOString().slice(0, 10));
+                                  const delta = prevDay ? day.balance[account.code] - prevDay.balance[account.code] : 0;
+                                  return (
+                                  <span key={account.code} className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg border-l-2 px-2 py-1.5 text-[11px] ${accountBalanceClass(account.code)}`}>
+                                    <span className="text-white/50">{account.label}</span>
+                                    <span className="flex items-center justify-end gap-1">
+                                      <span className="font-semibold text-white/85">{formatMoney(day.balance[account.code])}</span>
+                                      {delta < 0 && <span className="text-[10px] text-rose-400">▼</span>}
+                                      {delta > 0 && <span className="text-[10px] text-emerald-400">▲</span>}
+                                    </span>
+                                  </span>
+                                  );
+                                })}
                               </span>
-                              <span className="text-xs text-white/40 sm:mt-1 sm:block">
-                                {dayActivities.length} tranzacții
+                              <span className="ml-auto flex shrink-0 items-center gap-3">
+                                <span className="text-[11px] font-semibold text-emerald-300" title="Intrări">+{formatMoney(income)}</span>
+                                <span className="text-[11px] font-semibold text-rose-300" title="Ieșiri">−{formatMoney(expense)}</span>
+                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${net >= 0 ? "bg-emerald-400/10 text-emerald-300" : "bg-rose-400/10 text-rose-300"}`}>
+                                  Net {net >= 0 ? "+" : ""}{formatMoney(net)}
+                                </span>
+                                <span
+                                  title="Soldul actual total (ultimul snapshot cunoscut)"
+                                  className="rounded-full border border-cyan-300/20 bg-cyan-400/5 px-2.5 py-1 text-[11px] font-semibold text-cyan-100"
+                                >
+                                  Sold actual {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0))}
+                                </span>
                               </span>
-                            </span>
-                            <span className="flex justify-between gap-2 text-xs sm:block">
-                              <span className="text-white/40 sm:block">Intrări</span>
-                              <span className="font-semibold text-emerald-300">+{formatMoney(income)}</span>
-                            </span>
-                            <span className="flex justify-between gap-2 text-xs sm:block">
-                              <span className="text-white/40 sm:block">Ieșiri</span>
-                              <span className="font-semibold text-rose-300">-{formatMoney(expense)}</span>
-                            </span>
-                            <span className="flex justify-between gap-2 text-xs sm:block sm:text-right">
-                              <span className="text-white/40 sm:block">Net · vezi detalii →</span>
-                              <span className={`font-bold ${net >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{formatMoney(net)}</span>
-                            </span>
-                          </button>
+                            </div>
+                            {expandedDays.has(day.date) && (
+                              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-white/[0.06] pt-2 sm:grid-cols-[repeat(4,minmax(0,1fr))]">
+                                {FINANCE_ACCOUNTS.map((account) => {
+                                  const accountActivities = getAccountActivities(dayActivities, account.code);
+                                  return (
+                                  <span key={account.code} className="flex flex-col gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setError(null);
+                                        setRecurringDraft(null);
+                                        setOverrideDraft(null);
+                                        setEntryDraft({ ...newEntryDraft(), account_code: account.code, entry_date: day.date });
+                                      }}
+                                      className="rounded-lg border border-dashed border-white/[0.1] px-2 py-1.5 text-left text-[11px] text-white/35 transition hover:border-cyan-300/30 hover:text-cyan-200"
+                                    >
+                                      + Adaugă pe {account.label}
+                                    </button>
+                                    {accountActivities.map((activity) => (
+                                      <span key={activity.id} className="group flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2 py-1 text-[11px]">
+                                        <span className="flex min-w-0 items-center gap-1.5">
+                                          <span className="truncate text-white/70">{activity.title}</span>
+                                          {activity.planned && <span title="Tranzacție recurentă" className="shrink-0 text-[9px] font-semibold text-cyan-300">(R)</span>}
+                                        </span>
+                                        <span className="flex shrink-0 items-center gap-1.5">
+                                          <span className={`font-semibold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                            {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
+                                          </span>
+                                          {activity.planned && activity.recurring_payment_id ? (
+                                            <>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setEntryDraft(null);
+                                                setRecurringDraft(null);
+                                                setOverrideDraft({
+                                                  recurring_payment_id: activity.recurring_payment_id!,
+                                                  occurrence_date: activity.moved_from_date ?? activity.date,
+                                                  title: activity.title,
+                                                  base_amount: activity.base_amount ?? activity.amount,
+                                                  actual_amount: String(activity.amount),
+                                                  moved_to_date: activity.date,
+                                                  account_code: activity.account_code,
+                                                  base_account_code: activity.recurring_payment_id
+                                                    ? recurringPayments.find((payment) => payment.id === activity.recurring_payment_id)?.account_code ?? activity.account_code
+                                                    : activity.account_code,
+                                                });
+                                              }}
+                                              aria-label="Editează apariția"
+                                              title="Editează"
+                                              className="hidden text-cyan-200/60 transition hover:text-cyan-100 group-hover:inline"
+                                            >
+                                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3" aria-hidden="true">
+                                                <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                                              </svg>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => requestConfirm("Anulezi această apariție? Tranzacția dispare din calendar, dar recurența de bază rămâne.", () => void deleteOccurrenceOverride(activity))}
+                                              aria-label="Anulează apariția"
+                                              title="Anulează apariția"
+                                              className="hidden text-white/25 transition hover:text-red-300 group-hover:inline"
+                                            >
+                                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3" aria-hidden="true">
+                                                <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z" />
+                                              </svg>
+                                            </button>
+                                            </>
+                                          ) : !activity.recurring_payment_id ? (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setRecurringDraft(null);
+                                                  setOverrideDraft(null);
+                                                  setEntryDraft({
+                                                    id: activity.id,
+                                                    title: activity.title,
+                                                    account_code: activity.account_code,
+                                                    destination_account_code: activity.destination_account_code ?? "",
+                                                    entry_type: activity.entry_type,
+                                                    amount: String(activity.amount),
+                                                    category: activity.category,
+                                                    entry_date: activity.date,
+                                                    is_planned: activity.planned,
+                                                  });
+                                                }}
+                                                aria-label="Editează tranzacția"
+                                                title="Editează"
+                                                className="hidden text-cyan-200/60 transition hover:text-cyan-100 group-hover:inline"
+                                              >
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3" aria-hidden="true">
+                                                  <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                                                </svg>
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => requestConfirm("Ștergi această tranzacție?", () => void deleteEntry(activity.id))}
+                                                aria-label="Șterge tranzacția"
+                                                title="Șterge"
+                                                className="hidden text-white/25 transition hover:text-red-300 group-hover:inline"
+                                              >
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3" aria-hidden="true">
+                                                  <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z" />
+                                                </svg>
+                                              </button>
+                                            </>
+                                          ) : null}
+                                        </span>
+                                      </span>
+                                    ))}
+                                  </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
@@ -2103,13 +2450,13 @@ export function PersonalFinanceManager() {
                 );
               })}
             </div>
-            <div className="hidden">
-              <table className="w-full min-w-[1180px] border-collapse text-left text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] table-fixed border-collapse text-left text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-900 text-xs uppercase tracking-wide text-white/55">
                   <tr>
                     <th className="w-32 px-4 py-3">Ziua</th>
                     {FINANCE_ACCOUNTS.map((account) => (
-                      <th key={account.code} className="min-w-64 px-3 py-3">
+                      <th key={account.code} className="px-3 py-3 align-bottom">
                         <div className="flex items-center justify-between gap-2">
                           <span>{account.label}</span>
                           <button
@@ -2124,6 +2471,11 @@ export function PersonalFinanceManager() {
                           >
                             + Adaugă
                           </button>
+                        </div>
+                        <div className="mt-1 flex gap-3 text-[10px] font-normal normal-case text-white/35">
+                          <span>Început</span>
+                          <span>Sold final</span>
+                          <span>Net</span>
                         </div>
                       </th>
                     ))}
@@ -2194,7 +2546,8 @@ export function PersonalFinanceManager() {
                         </td>
                       </tr>
                       {expandedMonths.has(month) && days.map((day) => (
-                    <tr key={day.date} className="border-t border-white/[0.07] align-top hover:bg-white/[0.025]">
+                    <Fragment key={day.date}>
+                    <tr className="border-t border-white/[0.07] align-top hover:bg-white/[0.025]">
                       <td className="whitespace-nowrap px-4 py-3 font-medium">
                         <button
                           type="button"
@@ -2211,122 +2564,133 @@ export function PersonalFinanceManager() {
                           </span>
                         </button>
                       </td>
-                      {FINANCE_ACCOUNTS.map((account) => expandedDays.has(day.date) ? (
+                      {FINANCE_ACCOUNTS.map((account) => {
+                        const accountActivities = getAccountActivities(day.activities, account.code);
+                        return (
                         <td key={account.code} className="px-3 py-3 align-top">
-                          <div className="mb-2 flex items-end justify-between gap-2 border-b border-white/[0.06] pb-2">
-                            <span className="font-semibold">{formatMoney(day.balance[account.code])}</span>
-                            <span className={`text-[11px] ${day.flow[account.code] > 0 ? "text-emerald-300" : day.flow[account.code] < 0 ? "text-rose-300" : "text-white/30"}`}>
-                              {day.flow[account.code] >= 0 ? "+" : ""}{formatMoney(day.flow[account.code])}
-                            </span>
-                          </div>
-                          {getAccountActivities(day.activities, account.code).length === 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setError(null);
-                                setRecurringDraft(null);
-                                setOverrideDraft(null);
-                                setEntryDraft({ ...newEntryDraft(), account_code: account.code, entry_date: day.date });
-                              }}
-                              className="w-full rounded-lg border border-dashed border-white/[0.08] px-2 py-3 text-center text-[11px] text-white/25 hover:border-cyan-300/20 hover:text-cyan-200"
-                            >
-                              + tranzacție
-                            </button>
-                          ) : (
-                            <ul className="space-y-2">
-                              {getAccountActivities(day.activities, account.code).map((activity) => (
-                                <li key={activity.id} className={`rounded-lg border px-2.5 py-2 ${activity.entry_type === "income" ? "border-emerald-300/15 bg-emerald-400/[0.05]" : activity.entry_type === "transfer" ? "border-cyan-300/15 bg-cyan-400/[0.05]" : "border-rose-300/15 bg-rose-400/[0.04]"}`}>
-                                  <div className="flex items-start justify-between gap-2">
-                                    <span className="min-w-0">
-                                      <span className="block truncate text-xs font-medium">{activity.title}</span>
-                                      <span className={`mt-1 block text-[10px] ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
-                                        {activity.entry_type === "income"
-                                          ? `Intrare · ${getCategoryLabel(activity.category, financeCategories)}`
-                                          : activity.entry_type === "transfer"
-                                            ? transferLabel(activity)
-                                            : `Cheltuială · ${getCategoryLabel(activity.category, financeCategories)}`}
+                          {expandedDays.has(day.date) ? (
+                            accountActivities.length === 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setError(null);
+                                  setRecurringDraft(null);
+                                  setOverrideDraft(null);
+                                  setEntryDraft({ ...newEntryDraft(), account_code: account.code, entry_date: day.date });
+                                }}
+                                className="w-full rounded-lg border border-dashed border-white/[0.08] px-2 py-3 text-center text-[11px] text-white/25 hover:border-cyan-300/20 hover:text-cyan-200"
+                              >
+                                + tranzacție
+                              </button>
+                            ) : (
+                              <ul className="space-y-2">
+                                {getAccountActivities(day.activities, account.code).map((activity) => (
+                                  <li key={activity.id} className={`rounded-lg border px-2.5 py-2 ${activity.entry_type === "income" ? "border-emerald-300/15 bg-emerald-400/[0.05]" : activity.entry_type === "transfer" ? "border-cyan-300/15 bg-cyan-400/[0.05]" : "border-rose-300/15 bg-rose-400/[0.04]"}`}>
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="min-w-0">
+                                        <span className="block truncate text-xs font-medium">{activity.title}</span>
+                                        <span className={`mt-1 block text-[10px] ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                          {activity.entry_type === "income"
+                                            ? `Intrare · ${getCategoryLabel(activity.category, financeCategories)}`
+                                            : activity.entry_type === "transfer"
+                                              ? transferLabel(activity)
+                                              : `Cheltuială · ${getCategoryLabel(activity.category, financeCategories)}`}
+                                        </span>
                                       </span>
-                                    </span>
-                                    <span className={`whitespace-nowrap text-xs font-bold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
-                                      {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
-                                    </span>
-                                  </div>
-                                  <div className="mt-2 flex items-center justify-between gap-2">
-                                    <span className={activity.planned ? "text-[10px] text-cyan-300" : "text-[10px] text-white/40"}>
-                                      {activity.planned
-                                        ? activity.recurring_payment_id
-                                          ? activity.overridden ? "Sumă ajustată" : "Estimare recurentă"
-                                          : "Planificat"
-                                        : "Înregistrat"}
-                                    </span>
-                                    {activity.planned && activity.recurring_payment_id ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setError(null);
-                                          setEntryDraft(null);
-                                          setRecurringDraft(null);
-                                          setOverrideDraft({
-                                            recurring_payment_id: activity.recurring_payment_id!,
-                                            occurrence_date: activity.date,
-                                            title: activity.title,
-                                            base_amount: activity.base_amount ?? activity.amount,
-                                            actual_amount: String(activity.amount),
-                                          });
-                                        }}
-                                        className="text-[10px] text-cyan-200 hover:text-cyan-100"
-                                      >
-                                        {activity.overridden ? "Modifică" : "Ajustează"}
-                                      </button>
-                                    ) : !activity.recurring_payment_id ? (
-                                      <span className="flex gap-2">
-                                        {activity.entry_type !== "transfer" && (
-                                        <label className="flex items-center gap-1 text-[10px] text-white/45">
-                                          Mută
-                                          <select
-                                            value={activity.account_code}
-                                            disabled={movingEntryId === activity.id}
-                                            onChange={(event) => void moveEntryToAccount(activity.id, event.target.value)}
-                                            className="max-w-24 rounded border border-white/10 bg-slate-900 px-1.5 py-1 text-[10px] text-white"
-                                            aria-label={`Mută ${activity.title} pe alt card`}
-                                          >
-                                            {FINANCE_ACCOUNTS.map((targetAccount) => (
-                                              <option key={targetAccount.code} value={targetAccount.code}>
-                                                {targetAccount.label}
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </label>
-                                        )}
+                                      <span className={`whitespace-nowrap text-xs font-bold ${activity.entry_type === "income" ? "text-emerald-300" : activity.entry_type === "transfer" ? "text-cyan-300" : "text-rose-300"}`}>
+                                        {activity.entry_type === "income" ? "+" : activity.entry_type === "transfer" ? "" : "-"}{formatMoney(activity.amount)}
+                                      </span>
+                                    </div>
+                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                      <span className={activity.planned ? "text-[10px] text-cyan-300" : "text-[10px] text-white/40"}>
+                                        {activity.planned
+                                          ? activity.recurring_payment_id
+                                            ? activity.moved_from_date
+                                              ? `Mutată din ${formatDate(activity.moved_from_date)}`
+                                              : activity.overridden ? "Sumă ajustată" : "Estimare recurentă"
+                                            : "Planificat"
+                                          : "Înregistrat"}
+                                      </span>
+                                      {activity.planned && activity.recurring_payment_id ? (
                                         <button
                                           type="button"
                                           onClick={() => {
                                             setError(null);
+                                            setEntryDraft(null);
                                             setRecurringDraft(null);
-                                            setOverrideDraft(null);
-                                            setEntryDraft({
-                                              id: activity.id,
+                                            setOverrideDraft({
+                                              recurring_payment_id: activity.recurring_payment_id!,
+                                              occurrence_date: activity.moved_from_date ?? activity.date,
                                               title: activity.title,
+                                              base_amount: activity.base_amount ?? activity.amount,
+                                              actual_amount: String(activity.amount),
+                                              moved_to_date: activity.date,
                                               account_code: activity.account_code,
-                                              destination_account_code: activity.destination_account_code ?? "",
-                                              entry_type: activity.entry_type,
-                                              amount: String(activity.amount),
-                                              category: activity.category,
-                                              entry_date: activity.date,
-                                              is_planned: activity.planned,
+                                              base_account_code: recurringPayments.find((payment) => payment.id === activity.recurring_payment_id)?.account_code ?? activity.account_code,
                                             });
                                           }}
                                           className="text-[10px] text-cyan-200 hover:text-cyan-100"
                                         >
-                                          Editează
+                                          {activity.overridden ? "Modifică" : "Ajustează"}
                                         </button>
-                                        <button type="button" onClick={() => void deleteEntry(activity.id)} className="text-[10px] text-white/30 hover:text-red-300">Șterge</button>
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
+                                      ) : !activity.recurring_payment_id ? (
+                                        <span className="flex gap-2">
+                                          {activity.entry_type !== "transfer" && (
+                                          <label className="flex items-center gap-1 text-[10px] text-white/45">
+                                            Mută
+                                            <select
+                                              value={activity.account_code}
+                                              disabled={movingEntryId === activity.id}
+                                              onChange={(event) => void moveEntryToAccount(activity.id, event.target.value)}
+                                              className="max-w-24 rounded border border-white/10 bg-slate-900 px-1.5 py-1 text-[10px] text-white"
+                                              aria-label={`Mută ${activity.title} pe alt card`}
+                                            >
+                                              {FINANCE_ACCOUNTS.map((targetAccount) => (
+                                                <option key={targetAccount.code} value={targetAccount.code}>
+                                                  {targetAccount.label}
+                                                </option>
+                                              ))}
+                                            </select>
+                                          </label>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setError(null);
+                                              setRecurringDraft(null);
+                                              setOverrideDraft(null);
+                                              setEntryDraft({
+                                                id: activity.id,
+                                                title: activity.title,
+                                                account_code: activity.account_code,
+                                                destination_account_code: activity.destination_account_code ?? "",
+                                                entry_type: activity.entry_type,
+                                                amount: String(activity.amount),
+                                                category: activity.category,
+                                                entry_date: activity.date,
+                                                is_planned: activity.planned,
+                                              });
+                                            }}
+                                            className="text-[10px] text-cyan-200 hover:text-cyan-100"
+                                          >
+                                            Editează
+                                          </button>
+                                          <button type="button" onClick={() => requestConfirm("Ștergi această tranzacție?", () => void deleteEntry(activity.id))} className="text-[10px] text-white/30 hover:text-red-300">Șterge</button>
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )
+                          ) : (
+                            accountActivities.length === 0 ? (
+                              <span className="block text-[11px] text-white/25">—</span>
+                            ) : (
+                              <span className="block truncate text-[11px] text-white/35">
+                                {accountActivities.length} {accountActivities.length === 1 ? "tranzacție" : "tranzacții"}
+                              </span>
+                            )
                           )}
                           {day.snapshots.filter((snapshot) => snapshot.account_code === account.code).map((snapshot) => (
                             <span key={snapshot.id} className="mt-1 block text-[10px] text-white/35">
@@ -2334,11 +2698,8 @@ export function PersonalFinanceManager() {
                             </span>
                           ))}
                         </td>
-                      ) : (
-                        <td key={account.code} className="px-3 py-3 text-center text-xs text-white/25">
-                          {getAccountActivities(day.activities, account.code).length} tranzacții
-                        </td>
-                      ))}
+                        );
+                      })}
                       <td className="px-4 py-3 text-right align-top">
                         <div className="space-y-1">
                           <div>
@@ -2359,9 +2720,44 @@ export function PersonalFinanceManager() {
                               {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.flow[account.code], 0))}
                             </span>
                           </div>
+                          <div className="border-t border-white/[0.07] pt-1">
+                            <span className="block text-[10px] text-cyan-200/60">Sold actual</span>
+                            <span className="text-xs font-bold text-cyan-100">
+                              {formatMoney(FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0))}
+                            </span>
+                          </div>
                         </div>
                       </td>
                     </tr>
+                    <tr className="border-t border-white/[0.04] bg-white/[0.015] text-[11px]">
+                      <td className="px-4 py-1.5 text-[10px] uppercase tracking-wide text-white/30">Solduri</td>
+                      {FINANCE_ACCOUNTS.map((account) => {
+                        const dayNet = day.flow[account.code];
+                        const dayNetClass = dayNet > 0 ? "text-emerald-300" : dayNet < 0 ? "text-rose-300" : "text-white/30";
+                        return (
+                        <td key={account.code} className="px-3 py-1.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-white/40">
+                              {formatMoney(day.startBalance[account.code])}
+                              <span className="text-white/25"> → </span>
+                              <span className="font-semibold text-white/85">{formatMoney(day.balance[account.code])}</span>
+                            </span>
+                            <span className={`font-semibold ${dayNetClass}`}>
+                              {dayNet >= 0 ? "+" : ""}{formatMoney(dayNet)}
+                            </span>
+                          </div>
+                        </td>
+                        );
+                      })}
+                      <td className="px-4 py-1.5 text-right text-white/40">
+                        {(() => {
+                          const totalStart = FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.startBalance[account.code], 0);
+                          const totalEnd = FINANCE_ACCOUNTS.reduce((sum, account) => sum + day.balance[account.code], 0);
+                          return <>{formatMoney(totalStart)}<span className="text-white/25"> → </span><span className="font-semibold text-white/85">{formatMoney(totalEnd)}</span></>;
+                        })()}
+                      </td>
+                    </tr>
+                    </Fragment>
                       ))}
                     </Fragment>
                   ))}
@@ -2495,7 +2891,9 @@ export function PersonalFinanceManager() {
                                 <span className={activity.planned ? "text-xs text-cyan-300" : "text-xs text-white/40"}>
                                   {activity.planned
                                     ? activity.recurring_payment_id
-                                      ? activity.overridden ? "Sumă ajustată" : "Estimare recurentă"
+                                      ? activity.moved_from_date
+                                        ? `Mutată din ${formatDate(activity.moved_from_date)}`
+                                        : activity.overridden ? "Sumă ajustată" : "Estimare recurentă"
                                       : "Planificat"
                                     : "Înregistrat"}
                                 </span>
@@ -2507,10 +2905,13 @@ export function PersonalFinanceManager() {
                                       setRecurringDraft(null);
                                       setOverrideDraft({
                                         recurring_payment_id: activity.recurring_payment_id!,
-                                        occurrence_date: activity.date,
+                                        occurrence_date: activity.moved_from_date ?? activity.date,
                                         title: activity.title,
                                         base_amount: activity.base_amount ?? activity.amount,
                                         actual_amount: String(activity.amount),
+                                        moved_to_date: activity.date,
+                                        account_code: activity.account_code,
+                                        base_account_code: recurringPayments.find((payment) => payment.id === activity.recurring_payment_id)?.account_code ?? activity.account_code,
                                       });
                                     }}
                                     className="text-xs text-cyan-200 hover:text-cyan-100"
@@ -2560,7 +2961,7 @@ export function PersonalFinanceManager() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => void deleteEntry(activity.id)}
+                                      onClick={() => requestConfirm("Ștergi această tranzacție?", () => void deleteEntry(activity.id))}
                                       className="text-xs text-white/35 hover:text-red-300"
                                     >
                                       Șterge
@@ -2585,6 +2986,46 @@ export function PersonalFinanceManager() {
           </div>
         )}
       </main>
+
+      {confirmState && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setConfirmState(null);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="finance-confirm-title"
+            className="w-full max-w-sm rounded-2xl border border-white/10 bg-slate-950 p-5 shadow-2xl"
+          >
+            <h2 id="finance-confirm-title" className="text-base font-bold text-white">Confirmare</h2>
+            <p className="mt-2 text-sm leading-relaxed text-white/60">{confirmState.message}</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmState(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-white/70 transition hover:bg-white/5 hover:text-white"
+              >
+                Anulează
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const action = confirmState.onConfirm;
+                  setConfirmState(null);
+                  action();
+                }}
+                className="rounded-lg bg-red-500/90 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500"
+              >
+                Șterge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

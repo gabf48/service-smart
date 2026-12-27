@@ -1,4 +1,5 @@
 import type {
+  FinanceAccountCode,
   FinanceActivity,
   FinanceEntry,
   FinanceOccurrenceOverride,
@@ -50,13 +51,6 @@ export function getFinanceActivities(
       planned: entry.is_planned,
     }));
 
-  const overridesByOccurrence = new Map(
-    overrides.map((override) => [
-      `${override.recurring_payment_id}:${override.occurrence_date}`,
-      Number(override.actual_amount),
-    ]),
-  );
-
   for (const payment of recurringPayments) {
     if (!payment.is_active) continue;
 
@@ -66,58 +60,126 @@ export function getFinanceActivities(
       : endDate;
     if (firstOccurrenceDate > lastOccurrenceDate) continue;
 
+    const amountByDate = new Map<string, number>();
+    const accountByDate = new Map<string, FinanceAccountCode>();
+    const deletedDates = new Set<string>();
+    const movedAway = new Set<string>();
+    const movedIn: Array<{ source: string; target: string; amount: number; account_code?: FinanceAccountCode | null }> = [];
+    for (const override of overrides) {
+      if (override.recurring_payment_id !== payment.id) continue;
+      if (override.deleted) {
+        deletedDates.add(override.occurrence_date);
+        continue;
+      }
+      amountByDate.set(override.occurrence_date, Number(override.actual_amount));
+      if (override.account_code) accountByDate.set(override.occurrence_date, override.account_code);
+      if (override.moved_to_date) {
+        movedAway.add(override.occurrence_date);
+        movedIn.push({
+          source: override.occurrence_date,
+          target: override.moved_to_date,
+          amount: Number(override.actual_amount),
+          account_code: override.account_code,
+        });
+      }
+    }
+
+    const paymentOccurrences: FinanceActivity[] = [];
     const addOccurrence = (date: string) => {
-      const occurrenceKey = `${payment.id}:${date}`;
-      const overrideAmount = overridesByOccurrence.get(occurrenceKey);
-      activities.push({
-        id: occurrenceKey,
+      if (deletedDates.has(date)) return;
+      const overrideAmount = amountByDate.get(date);
+      const movedMeta = movedIn.find((item) => item.target === date);
+      paymentOccurrences.push({
+        id: movedMeta ? `${payment.id}:moved:${date}` : `${payment.id}:${date}`,
         date,
-        account_code: payment.account_code,
+        account_code: accountByDate.get(date) ?? payment.account_code,
         entry_type: payment.entry_type,
         title: payment.title,
-        amount: overrideAmount ?? Number(payment.amount),
+        amount: movedMeta
+          ? movedMeta.amount
+          : overrideAmount ?? Number(payment.amount),
         category: payment.category,
         planned: true,
         recurring_payment_id: payment.id,
         base_amount: Number(payment.amount),
-        overridden: overrideAmount !== undefined,
+        overridden: overrideAmount !== undefined || movedMeta !== undefined,
+        moved_from_date: movedMeta ? movedMeta.source : null,
       });
+    };
+
+    const generateRegularOccurrence = (date: string) => {
+      if (movedAway.has(date)) return;
+      if (date < firstOccurrenceDate || date > lastOccurrenceDate) return;
+      addOccurrence(date);
     };
 
     if (payment.frequency === "daily") {
       const date = new Date(`${firstOccurrenceDate}T00:00:00Z`);
       while (date.toISOString().slice(0, 10) <= lastOccurrenceDate) {
-        addOccurrence(date.toISOString().slice(0, 10));
+        generateRegularOccurrence(date.toISOString().slice(0, 10));
         date.setUTCDate(date.getUTCDate() + 1);
       }
-      continue;
-    }
+    } else {
+      const monthCursor = new Date(
+        Date.UTC(
+          Number(firstOccurrenceDate.slice(0, 4)),
+          Number(firstOccurrenceDate.slice(5, 7)) - 1,
+          1,
+        ),
+      );
+      const lastMonth = lastOccurrenceDate.slice(0, 7);
+      while (monthCursor.toISOString().slice(0, 7) <= lastMonth) {
+        const year = monthCursor.getUTCFullYear();
+        const month = monthCursor.getUTCMonth();
+        const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        const monthOccurrences = new Set<string>();
 
-    const monthCursor = new Date(
-      Date.UTC(
-        Number(firstOccurrenceDate.slice(0, 4)),
-        Number(firstOccurrenceDate.slice(5, 7)) - 1,
-        1,
-      ),
-    );
-    const lastMonth = lastOccurrenceDate.slice(0, 7);
-    while (monthCursor.toISOString().slice(0, 7) <= lastMonth) {
-      const year = monthCursor.getUTCFullYear();
-      const month = monthCursor.getUTCMonth();
-      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-      const monthOccurrences = new Set<string>();
-
-      for (const paymentDay of payment.payment_days) {
-        const dueDay = Math.min(paymentDay, lastDay);
-        const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
-        if (date >= firstOccurrenceDate && date <= lastOccurrenceDate && !monthOccurrences.has(date)) {
-          monthOccurrences.add(date);
-          addOccurrence(date);
+        for (const paymentDay of payment.payment_days) {
+          const dueDay = Math.min(paymentDay, lastDay);
+          const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+          if (date >= firstOccurrenceDate && date <= lastOccurrenceDate && !monthOccurrences.has(date)) {
+            monthOccurrences.add(date);
+            generateRegularOccurrence(date);
+          }
         }
-      }
 
-      monthCursor.setUTCMonth(month + 1);
+        monthCursor.setUTCMonth(month + 1);
+      }
     }
+
+    // Occurrences moved onto a new date (by a per-occurrence override).
+    for (const { source, target, amount, account_code } of movedIn) {
+      if (target < startDate || target > endDate) continue;
+      if (target < firstOccurrenceDate || target > lastOccurrenceDate) continue;
+      const existing = paymentOccurrences.find((item) =>
+        item.id === `${payment.id}:${target}` || item.id === `${payment.id}:moved:${target}`);
+      if (existing) {
+        // The target date is already served by this payment (a regular
+        // occurrence, or another move landing on the same date): keep a
+        // single entry, showing it as adjusted since the amounts differ.
+        if (amount !== Number(payment.amount) && amount !== existing.amount) {
+          existing.overridden = true;
+        }
+        continue;
+      }
+      const overrideAmount = amountByDate.get(target);
+      paymentOccurrences.push({
+        id: `${payment.id}:moved:${target}`,
+        date: target,
+        account_code: account_code ?? payment.account_code,
+        entry_type: payment.entry_type,
+        title: payment.title,
+        amount: overrideAmount ?? amount,
+        category: payment.category,
+        planned: true,
+        recurring_payment_id: payment.id,
+        base_amount: Number(payment.amount),
+        overridden: overrideAmount !== undefined,
+        moved_from_date: source,
+      });
+    }
+
+    activities.push(...paymentOccurrences);
   }
 
   return activities;

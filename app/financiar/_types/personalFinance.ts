@@ -67,6 +67,9 @@ export interface FinanceOccurrenceOverride {
   recurring_payment_id: string;
   occurrence_date: string;
   actual_amount: number;
+  moved_to_date?: string | null;
+  account_code?: FinanceAccountCode | null;
+  deleted?: boolean;
 }
 
 export interface FinanceBalanceSnapshot {
@@ -90,6 +93,7 @@ export interface FinanceActivity {
   recurring_payment_id?: string;
   base_amount?: number;
   overridden?: boolean;
+  moved_from_date?: string | null;
 }
 
 export type OpeningBalances = Record<string, string>;
