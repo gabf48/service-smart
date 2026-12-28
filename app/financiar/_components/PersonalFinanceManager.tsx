@@ -546,6 +546,11 @@ export function PersonalFinanceManager() {
 
   const trendMonthLabel = CALENDAR_MONTHS.find((month) => month.value === trendMonth)?.label ?? trendMonth;
 
+  const today = getLocalDate();
+  const currentMonthLabel =
+    CALENDAR_MONTHS.find((month) => month.value === today.slice(0, 7))?.label ?? today.slice(0, 7);
+  const currentYearLabel = today.slice(0, 4);
+
   const visibleMonthGroups = useMemo(() => {
     const groups = new Map<string, DailyProjection[]>();
     for (const day of visibleDays) {
@@ -592,22 +597,39 @@ export function PersonalFinanceManager() {
   }, [visibleDays, FINANCE_ACCOUNTS]);
 
   const topSummary = useMemo(() => {
-    const today = getLocalDate();
     const endBalances = dailyProjections[dailyProjections.length - 1]?.balance;
     let actualBalance = FINANCE_ACCOUNTS.reduce(
       (total, account) => total + (Number(accounts[account.code]) || 0),
       0,
     );
+    // Soldul de azi = soldul de la finalul zilei de azi din proiecția zilnică
+    // (sold inițial + toate tranzacțiile și plățile recurente generate până în
+    // ziua respectivă). Fallback: sold inițial + tranzacții manuale până azi.
+    const todayProjection = dailyProjections.find((day) => day.date === today);
+    if (todayProjection) {
+      actualBalance = FINANCE_ACCOUNTS.reduce(
+        (total, account) => total + (todayProjection.balance[account.code] ?? 0),
+        0,
+      );
+    } else {
+      for (const activity of activities) {
+        if (!activity.planned && activity.date <= today) {
+          actualBalance += signedAmount(activity);
+        }
+      }
+    }
+    // Soldul la finalul lunii și al anului în care suntem acum (din proiecția
+    // zilnică, pe baza soldurilor reale de azi + programările rămase).
+    const yearEndProjection = dailyProjections.find(
+      (day) => day.date.slice(0, 4) === today.slice(0, 4),
+    );
+    const projectedMonthBalance = todayProjection?.balance ?? null;
+    const projectedYearBalance = yearEndProjection?.balance ?? null;
+
     let actualIncome = 0;
     let actualExpenses = 0;
     let plannedIncome = 0;
     let plannedExpenses = 0;
-
-    for (const activity of activities) {
-      if (!activity.planned && activity.date <= today) {
-        actualBalance += signedAmount(activity);
-      }
-    }
 
     for (const day of visibleDays) {
       for (const activity of day.activities) {
@@ -622,8 +644,16 @@ export function PersonalFinanceManager() {
       }
     }
 
+    const sumBalances = (balances: Record<FinanceAccountCode, number> | null) =>
+      balances
+        ? FINANCE_ACCOUNTS.reduce((total, account) => total + (balances[account.code] ?? 0), 0)
+        : null;
+
     return {
       actualBalance,
+      perAccountBalance: todayProjection?.balance ?? null,
+      projectedMonthBalance: sumBalances(projectedMonthBalance),
+      projectedYearBalance: sumBalances(projectedYearBalance),
       projectedBalance: endBalances
         ? FINANCE_ACCOUNTS.reduce((total, account) => total + (endBalances[account.code] ?? 0), 0)
         : actualBalance,
@@ -632,7 +662,7 @@ export function PersonalFinanceManager() {
       actualExpenses,
       plannedExpenses,
     };
-  }, [activities, accounts, dailyProjections, visibleDays, FINANCE_ACCOUNTS]);
+  }, [activities, accounts, dailyProjections, visibleDays, today, FINANCE_ACCOUNTS]);
 
   const searchQuery = searchTerm.trim().toLowerCase();
   const activityMatchesSearch = (activity: FinanceActivity) =>
@@ -1407,12 +1437,45 @@ export function PersonalFinanceManager() {
             <p className={`mt-2 text-2xl font-bold ${topSummary.actualBalance >= 0 ? "text-white" : "text-rose-300"}`}>
               {formatMoney(topSummary.actualBalance)}
             </p>
-            <p className="mt-1 text-xs text-white/40">Sold inițial + tranzacții efective</p>
+            <p className="mt-1 text-xs text-white/40">Sold inițial + toate tranzacțiile și plățile recurente până azi</p>
+            {topSummary.perAccountBalance && (() => {
+              const perAccount = topSummary.perAccountBalance;
+              return (
+                <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-cyan-200/10 pt-2 text-xs">
+                  {FINANCE_ACCOUNTS.map((account) => (
+                    <div key={account.code} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-white/50" title={account.label}>{account.label}</span>
+                      <span
+                        className={`shrink-0 font-semibold ${(perAccount[account.code] ?? 0) >= 0 ? "text-white/85" : "text-rose-300"}`}
+                      >
+                        {formatMoney(perAccount[account.code] ?? 0)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </article>
           <article className="rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-400/[0.08] to-slate-950/80 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-violet-200/65">Sold proiectat</p>
             <p className="mt-2 text-2xl font-bold text-white">{formatMoney(topSummary.projectedBalance)}</p>
             <p className="mt-1 text-xs text-white/40">Estimare la 31 decembrie 2027</p>
+            {(topSummary.projectedMonthBalance !== null || topSummary.projectedYearBalance !== null) && (
+              <div className="mt-3 space-y-1 border-t border-violet-200/10 pt-2 text-xs">
+                {topSummary.projectedMonthBalance !== null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-violet-100/60">La finalul lunii {currentMonthLabel}</span>
+                    <span className="font-semibold text-white/85">{formatMoney(topSummary.projectedMonthBalance)}</span>
+                  </div>
+                )}
+                {topSummary.projectedYearBalance !== null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-violet-100/60">La finalul lui {currentYearLabel}</span>
+                    <span className="font-semibold text-white/85">{formatMoney(topSummary.projectedYearBalance)}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </article>
           <article className="rounded-2xl border border-emerald-300/15 bg-emerald-400/[0.035] p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-200/70">
