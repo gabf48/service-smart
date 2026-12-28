@@ -31,14 +31,11 @@ import { DeleteConfirmModal } from "@/components/service/DeleteConfirmModal";
 import { salaryConversionsLine, SALARY_PERIOD_LABELS } from "@/lib/service/salary";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
-interface ClientOption {
-  id: string;
-  name: string;
-}
-
 function AdminApplicationsPageContent() {
   const [applications, setApplications] = useState<ServiceClientApplication[]>([]);
-  const [clients, setClients] = useState<ClientOption[]>([]);
+  // client_id e NOT NULL în DB, dar nu se mai afișează în UI; se asociază
+  // automat primul client existent la creare.
+  const [defaultClientId, setDefaultClientId] = useState<string>("");
   const [companies, setCompanies] = useState<ServiceApplicationCompany[]>([]);
   const [stages, setStages] = useState<ServiceApplicationStage[]>([]);
   const [sources, setSources] = useState<ServiceApplicationSource[]>([]);
@@ -83,7 +80,8 @@ function AdminApplicationsPageContent() {
       ]);
 
       setApplications(appsData || []);
-      setClients((clientsData || []).map(c => ({ id: c.id, name: c.name })));
+      // Doar fallback pentru client_id (NOT NULL la creare) — nu se mai afișează nimic din nume.
+      setDefaultClientId((clientsData || [])[0]?.id ?? "");
       if (companiesRevision.current === revisionAtStart) {
         setCompanies(companiesData || []);
       }
@@ -296,8 +294,7 @@ function AdminApplicationsPageContent() {
       const query = searchQuery.toLowerCase();
       const matchesCompany = app.company?.name?.toLowerCase().includes(query);
       const matchesPosition = app.position_title?.toLowerCase().includes(query);
-      const matchesClient = app.client_id && clients.find(c => c.id === app.client_id)?.name.toLowerCase().includes(query);
-      if (!matchesCompany && !matchesPosition && !matchesClient) return false;
+      if (!matchesCompany && !matchesPosition) return false;
     }
     return true;
   });
@@ -331,9 +328,6 @@ function AdminApplicationsPageContent() {
     );
   };
 
-  const getClientName = (clientId: string) => {
-    return clients.find(c => c.id === clientId)?.name || "Client necunoscut";
-  };
 
   const [activeTab, setActiveTab] = useState<"applications" | "companies">("applications");
 
@@ -419,7 +413,7 @@ function AdminApplicationsPageContent() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
               <input
                 type="text"
-                placeholder="🔎 Caută companie, poziție, client..."
+                placeholder="🔎 Caută companie, poziție..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
@@ -685,7 +679,7 @@ function AdminApplicationsPageContent() {
               companies={companies}
               stages={stages}
               sources={sources}
-              clientId={editingApplication?.client_id || clients[0]?.id || ""}
+              clientId={editingApplication?.client_id || defaultClientId}
               onSubmit={handleSubmitForm}
               onCancel={() => { setShowForm(false); setEditingApplication(null); }}
               onCompanyCreated={(newCompany) => {
@@ -717,10 +711,6 @@ function AdminApplicationsPageContent() {
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-2 gap-4 mb-6">
-                <div>
-                  <label className="text-xs text-gray-500 uppercase tracking-wider">Client</label>
-                  <p className="mt-1 text-white">{getClientName(selectedApplication.client_id)}</p>
-                </div>
                 <div>
                   <label className="text-xs text-gray-500 uppercase tracking-wider">Stadiu</label>
                   <div className="mt-1">{getStageBadge(selectedApplication.stage)}</div>
