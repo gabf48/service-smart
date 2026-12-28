@@ -97,3 +97,31 @@ export interface FinanceActivity {
 }
 
 export type OpeningBalances = Record<string, string>;
+
+const FINANCE_CATEGORY_EMOJIS: Record<string, string> = {
+  food: "🍔",
+  fuel: "⛽",
+  housing: "🏠",
+  transport: "🚗",
+  health: "💊",
+  subscriptions: "📺",
+  shopping: "🛍️",
+  income: "💰",
+  other: "🗂️",
+};
+
+export function financeCategoryEmoji(code: string, label = ""): string {
+  const known = FINANCE_CATEGORY_EMOJIS[code];
+  if (known) return known;
+  const text = `${code} ${label}`.toLowerCase();
+  if (text.includes("salari") || text.includes("salary")) return "💼";
+  if (text.includes("chiri") || text.includes("housing") || text.includes("rent")) return "🏠";
+  if (text.includes("sanatas") || text.includes("medical") || text.includes("farmac")) return "💊";
+  if (text.includes("factur") || text.includes("utilit")) return "💡";
+  if (text.includes("carbur") || text.includes("benzin") || text.includes("fuel")) return "⛽";
+  if (text.includes("mancar") || text.includes("mancare") || text.includes("restaur")) return "🍔";
+  if (text.includes("transport") || text.includes("magistral") || text.includes("taxi")) return "🚗";
+  if (text.includes("dividend") || text.includes("invest")) return "📈";
+  if (text.includes("cadou") || text.includes("gift")) return "🎁";
+  return "🏷️";
+}

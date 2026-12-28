@@ -10,6 +10,7 @@ import {
   type FinanceEntry,
   type FinanceOccurrenceOverride,
   type FinanceRecurringPayment,
+  financeCategoryEmoji,
 } from "../_types/personalFinance";
 import { getDateRange, getFinanceActivities, signedAmount } from "../_utils/financeCalendar";
 import { FinanceToast } from "./FinanceToast";
@@ -263,8 +264,10 @@ export function FinanceStats() {
     ...FINANCE_CATEGORIES.map((category) => [category.code, category.label] as const),
     ...categories.map((category) => [category.code, category.label] as const),
   ]);
-  const categoryDisplayName = (code: string) =>
-    categoryLabelMap.get(code) ?? code.replace(/[-_]+/g, " ").replace(/^./, (char) => char.toUpperCase());
+  const categoryDisplayName = (code: string) => {
+    const label = categoryLabelMap.get(code) ?? code.replace(/[-_]+/g, " ").replace(/^./, (char) => char.toUpperCase());
+    return `${financeCategoryEmoji(code, label)} ${label}`;
+  };
 
   const monthA = monthStats.find((stat) => stat.month === compareA) ?? null;
   const monthB = monthStats.find((stat) => stat.month === compareB) ?? null;

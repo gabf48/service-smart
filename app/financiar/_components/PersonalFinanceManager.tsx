@@ -19,6 +19,7 @@ import {
   type FinanceRecurrenceFrequency,
   type FinanceRecurringPayment,
   type OpeningBalances,
+  financeCategoryEmoji,
 } from "../_types/personalFinance";
 import { getDateRange, getFinanceActivities, signedAmount } from "../_utils/financeCalendar";
 import { FinanceSelect } from "./FinanceSelect";
@@ -92,7 +93,6 @@ interface DailyProjection {
   activities: FinanceActivity[];
   flow: Record<FinanceAccountCode, number>;
   startBalance: Record<FinanceAccountCode, number>;
-  actualBalance: Record<FinanceAccountCode, number>;
   balance: Record<FinanceAccountCode, number>;
   snapshots: FinanceBalanceSnapshot[];
 }
@@ -123,7 +123,9 @@ function formatPercentChange(current: number, previous: number) {
 }
 
 function getCategoryLabel(category: FinanceCategory, categories: FinanceCategoryOption[] = DEFAULT_FINANCE_CATEGORIES) {
-  return categories.find((item) => item.code === category)?.label ?? category;
+  const found = categories.find((item) => item.code === category);
+  const label = found?.label ?? category;
+  return `${financeCategoryEmoji(category, label)} ${label}`;
 }
 
 function formatDate(value: string) {
@@ -487,23 +489,6 @@ export function PersonalFinanceManager() {
       currentBalance[account.code] = Number(accounts[account.code]) || 0;
     }
 
-    // Latest explicitly entered balance ("sold actual") per account, carried
-    // forward: snapshots are the source of truth once they exist.
-    const actualByDate = {} as Record<string, Record<FinanceAccountCode, number>>;
-    const latestActual = { ...currentBalance };
-    const snapshotsByDate = new Map<string, FinanceBalanceSnapshot[]>();
-    for (const snapshot of balanceSnapshots) {
-      const daySnapshots = snapshotsByDate.get(snapshot.snapshot_date) ?? [];
-      daySnapshots.push(snapshot);
-      snapshotsByDate.set(snapshot.snapshot_date, daySnapshots);
-    }
-    for (const date of getDateRange(FINANCE_START, FINANCE_END)) {
-      for (const snapshot of snapshotsByDate.get(date) ?? []) {
-        latestActual[snapshot.account_code] = Number(snapshot.balance);
-      }
-      actualByDate[date] = { ...latestActual };
-    }
-
     return getDateRange(FINANCE_START, FINANCE_END).map((date): DailyProjection => {
       const dayActivities = byDate.get(date) ?? [];
       const startBalance = { ...currentBalance };
@@ -533,7 +518,6 @@ export function PersonalFinanceManager() {
         flow,
         startBalance,
         balance: { ...currentBalance },
-        actualBalance: actualByDate[date],
         snapshots: balanceSnapshots.filter((snapshot) => snapshot.snapshot_date === date),
       };
     });
@@ -1557,7 +1541,7 @@ export function PersonalFinanceManager() {
                   onChange={(nextValue) => setEntryDraft({ ...entryDraft, category: nextValue as FinanceCategory })}
                   options={financeCategories
                     .filter((category) => entryDraft.entry_type === "income" || category.code !== "income")
-                    .map((category) => ({ value: category.code, label: category.label }))}
+                    .map((category) => ({ value: category.code, label: `${financeCategoryEmoji(category.code, category.label)} ${category.label}` }))}
                 />
               </div>
             )}
@@ -1667,7 +1651,7 @@ export function PersonalFinanceManager() {
               <FinanceSelect
                 value={recurringDraft.category}
                 onChange={(nextValue) => setRecurringDraft({ ...recurringDraft, category: nextValue as FinanceCategory })}
-                options={financeCategories.map((category) => ({ value: category.code, label: category.label }))}
+                options={financeCategories.map((category) => ({ value: category.code, label: `${financeCategoryEmoji(category.code, category.label)} ${category.label}` }))}
               />
             </div>
             <div>
@@ -1984,7 +1968,10 @@ export function PersonalFinanceManager() {
                 <div className="flex flex-wrap gap-2">
                   {financeCategories.map((category) => (
                     <div key={category.code} className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] pl-3 pr-1.5 py-1.5">
-                      <span className="text-xs text-white/75">{category.label}</span>
+                      <span className="text-xs text-white/75">
+                        <span className="mr-1" aria-hidden="true">{financeCategoryEmoji(category.code, category.label)}</span>
+                        {category.label}
+                      </span>
                       <button
                         type="button"
                         title={`Editează categoria ${category.label}`}
@@ -2326,7 +2313,7 @@ export function PersonalFinanceManager() {
                 onChange={setCategoryFilter}
                 options={[
                   { value: "all", label: "Toate categoriile" },
-                  ...financeCategories.map((category) => ({ value: category.code, label: category.label })),
+                  ...financeCategories.map((category) => ({ value: category.code, label: `${financeCategoryEmoji(category.code, category.label)} ${category.label}` })),
                 ]}
               />
             </div>
@@ -2408,23 +2395,23 @@ export function PersonalFinanceManager() {
                         const income = dayActivities.filter((activity) => activity.entry_type === "income").reduce((total, activity) => total + activity.amount, 0);
                         const expense = dayActivities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0);
                         const net = dayActivities.reduce((total, activity) => total + signedAmount(activity), 0);
-                        const totalActual = FINANCE_ACCOUNTS.reduce((total, account) => total + day.actualBalance[account.code], 0);
-                        const prevActualDate = new Date(Date.parse(day.date + "T00:00:00Z"));
-                        prevActualDate.setUTCDate(prevActualDate.getUTCDate() - 1);
-                        const prevActualDay = dayIndex.get(prevActualDate.toISOString().slice(0, 10));
-                        const actualDelta = prevActualDay
-                          ? totalActual - FINANCE_ACCOUNTS.reduce((total, account) => total + prevActualDay.actualBalance[account.code], 0)
+                        const totalBalance = FINANCE_ACCOUNTS.reduce((total, account) => total + day.balance[account.code], 0);
+                        const prevDate = new Date(Date.parse(day.date + "T00:00:00Z"));
+                        prevDate.setUTCDate(prevDate.getUTCDate() - 1);
+                        const prevDay = dayIndex.get(prevDate.toISOString().slice(0, 10));
+                        const balanceDelta = prevDay
+                          ? totalBalance - FINANCE_ACCOUNTS.reduce((total, account) => total + prevDay.balance[account.code], 0)
                           : 0;
                         const isToday = day.date === getLocalDate();
                         return (
                           <div
                             key={day.date}
-                            className={`px-4 py-2 transition ${isToday ? "border-l-2 border-cyan-300/70 bg-cyan-400/[0.08]" : "border-l-2 border-l-transparent"}`}
+                            onClick={() => toggleDay(day.date)}
+                            className={`cursor-pointer px-4 py-2 transition ${isToday ? "border-l-2 border-cyan-300/70 bg-cyan-400/[0.08]" : "border-l-2 border-l-transparent"}`}
                           >
                             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                               <button
                                 type="button"
-                                onClick={() => toggleDay(day.date)}
                                 className="flex min-w-36 flex-col gap-0.5 text-left sm:w-44 sm:shrink-0"
                                 aria-expanded={expandedDays.has(day.date)}
                               >
@@ -2466,12 +2453,12 @@ export function PersonalFinanceManager() {
                                   Net {formatMoney(net)}
                                 </span>
                                 <span
-                                  title="Soldul actual total (ultimul snapshot cunoscut); săgeata arată variația față de ziua anterioară"
+                                  title="Sold total la finalul zilei, calculat din soldurile inițiale cu toate tranzacțiile și plățile recurente până în această zi; săgeata arată variația față de ziua anterioară"
                                   className="flex items-center gap-1 rounded-full border border-cyan-300/20 bg-cyan-400/5 px-2.5 py-1 text-[11px] font-semibold text-cyan-100"
                                 >
-                                  Sold actual {formatMoney(totalActual)}
-                                  {actualDelta > 0 && <span className="text-[10px] text-emerald-400">▲</span>}
-                                  {actualDelta < 0 && <span className="text-[10px] text-rose-400">▼</span>}
+                                  Sold total {formatMoney(totalBalance)}
+                                  {balanceDelta > 0 && <span className="text-[10px] text-emerald-400">▲</span>}
+                                  {balanceDelta < 0 && <span className="text-[10px] text-rose-400">▼</span>}
                                 </span>
                               </span>
                             </div>

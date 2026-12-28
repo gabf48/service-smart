@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type FinanceSelectOption = { value: string; label: string };
 
 const DEFAULT_BUTTON_CLASS = "flex w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-left text-sm text-white transition hover:border-white/25 disabled:opacity-50";
+
+type MenuPosition = { left: number; top?: number; bottom?: number; minWidth: number };
 
 export function FinanceSelect({
   value,
@@ -28,34 +30,70 @@ export function FinanceSelect({
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [position, setPosition] = useState<MenuPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const selected = options.find((option) => option.value === value);
+  const searchable = options.length > 8;
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleOptions = searchable && normalizedQuery
+    ? options.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
+    : options;
+
+  // The menu is rendered fixed to the viewport so scrollable modal containers
+  // cannot clip it; flip upward when there is no room below the button.
+  const updatePosition = useCallback(() => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUp = spaceBelow < 260 && spaceAbove > spaceBelow;
+    setPosition({
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
+      minWidth: rect.width,
+      ...(openUp
+        ? { bottom: window.innerHeight - rect.top + 4 }
+        : { top: rect.bottom + 4 }),
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    updatePosition();
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
+    const reposition = () => updatePosition();
     document.addEventListener("mousedown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
     return () => {
       document.removeEventListener("mousedown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        ref={buttonRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setQuery("");
+          updatePosition();
+          setOpen((prev) => !prev);
+        }}
         className={buttonClassName ?? DEFAULT_BUTTON_CLASS}
       >
         <span className={`truncate ${selected ? "" : "text-white/40"}`}>{selected?.label ?? placeholder}</span>
@@ -73,21 +111,51 @@ export function FinanceSelect({
         </svg>
       </button>
       {open && (
-        <ul role="listbox" className={`absolute z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-white/15 bg-slate-900 py-1 shadow-2xl ${menuClassName}`}>
-          {options.map((option) => (
-            <li key={option.value}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                onClick={() => { onChange(option.value); setOpen(false); }}
-                className={`block w-full px-3 py-1.5 text-left text-sm transition hover:bg-white/10 ${option.value === value ? "text-cyan-200" : "text-white/80"}`}
-              >
-                {option.label}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div
+          className="fixed z-50 rounded-lg border border-white/15 bg-slate-900 shadow-2xl"
+          style={{
+            left: position?.left,
+            top: position?.top,
+            bottom: position?.bottom,
+            minWidth: position?.minWidth,
+            visibility: position ? undefined : "hidden",
+          }}
+        >
+          {searchable && (
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && visibleOptions.length > 0) {
+                  event.preventDefault();
+                  onChange(visibleOptions[0].value);
+                  setOpen(false);
+                }
+              }}
+              placeholder="Caută..."
+              aria-label="Filtrează opțiunile"
+              className="w-full border-b border-white/10 bg-transparent px-3 py-2 text-sm text-white placeholder:text-white/35 focus:outline-none"
+            />
+          )}
+          <ul role="listbox" className={`max-h-60 overflow-y-auto py-1 ${menuClassName}`}>
+            {visibleOptions.length === 0 ? (
+              <li className="px-3 py-2 text-sm text-white/40">Niciun rezultat</li>
+            ) : visibleOptions.map((option) => (
+              <li key={option.value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={option.value === value}
+                  onClick={() => { onChange(option.value); setOpen(false); }}
+                  className={`block w-full px-3 py-1.5 text-left text-sm transition hover:bg-white/10 ${option.value === value ? "text-cyan-200" : "text-white/80"}`}
+                >
+                  {option.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
