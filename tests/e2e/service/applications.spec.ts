@@ -101,5 +101,12 @@ test.describe.serial("@admin @service applications", () => {
     await bulkDeleteModal.getByTestId("application-bulk-delete-companies-modal-ok").click();
     await expect(bulkDeleteModal).toBeHidden({ timeout: 10000 });
     await expect(companyRow).toBeHidden({ timeout: 5000 });
+
+    // Regression: stergerea bulk trebuie să persistă după reîncărare pagina
+    // (fără policy-ul de DELETE pe service_application_companies, rândurile nu
+    // erau șterse de server și reapareau după refresh).
+    await page.goto(page.url());
+    await page.getByRole("button", { name: /Companii/ }).click();
+    await expect(companyRow).toBeHidden({ timeout: 5000 });
   });
 });

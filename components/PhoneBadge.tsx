@@ -6,7 +6,6 @@ type Props = {
 };
 
 export default function PhoneBadge({
-  phoneDisplay,
   phoneTel,
 }: Props) {
   return (

@@ -29,7 +29,7 @@ const pricingSchema = {
     telephone: PHONE_TEL,
     email: EMAIL,
   },
-  offers: SERVICES.map((service, index) => ({
+  offers: SERVICES.map((service) => ({
     "@type": "Offer",
     name: service.title,
     description: service.desc,

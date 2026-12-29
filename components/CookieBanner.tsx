@@ -4,7 +4,7 @@ import { useCookieConsent, COOKIE_CATEGORIES, CookieCategory } from "@/lib/cooki
 import { useState } from "react";
 
 export default function CookieBanner() {
-  const { showBanner, acceptAll, rejectAll, openSettings, hideBanner } = useCookieConsent();
+  const { showBanner, acceptAll, rejectAll, hideBanner } = useCookieConsent();
   const [expanded, setExpanded] = useState(false);
 
   if (!showBanner) return null;

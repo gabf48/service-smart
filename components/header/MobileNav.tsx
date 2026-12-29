@@ -9,7 +9,7 @@ import { UserChip } from "./UserChip";
 import { LoginButton } from "./LoginButton";
 
 type AdminMenuItem = {
-  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management" | "personal-finances";
+  key: "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management" | "personal-finances" | "trello";
   label: string;
   href: string;
   icon: string;
@@ -25,6 +25,7 @@ const ADMIN_MENU_ITEMS: AdminMenuItem[] = [
   { key: "reviews", label: "Management Review-uri", href: "/management-reviews", icon: "⭐", adminOnly: true },
   { key: "contact-management", label: "Solicitări de contact", href: "/contact-management", icon: "📩", adminOnly: true },
   { key: "personal-finances", label: "Finanțe personale", href: "/financiar", icon: "💰", adminOnly: true },
+  { key: "trello", label: "Bilet Trello aleatoriu", href: "/trello", icon: "🃏", adminOnly: true },
 ];
 
 export function MobileNav({

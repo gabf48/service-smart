@@ -11,6 +11,7 @@ export interface AdminMenuAccess {
   reviews?: boolean;
   "contact-management"?: boolean;
   "personal-finances"?: boolean;
+  "trello"?: boolean;
 }
 
 export async function getUserRole(userId: string): Promise<"admin" | "user"> {
@@ -43,6 +44,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
       builds: true,
       reviews: true,
       "contact-management": true,
+      "trello": true,
     };
   }
 
@@ -69,6 +71,7 @@ export async function getAdminMenuAccess(userId: string): Promise<AdminMenuAcces
       "reviews",
       "contact-management",
       "personal-finances",
+      "trello",
     ];
     const obj: AdminMenuAccess = {};
     for (const key of validKeys) {

@@ -1,9 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { LoginCard } from "./_components/LoginCard";
 import { LoginForm } from "./_components/LoginForm";
 import { useLoginForm } from "./_hooks/useLoginForm";
+import { useAuth } from "@/app/context/AuthContext";
 
 function LoginFormWrapper() {
   const {
@@ -19,11 +21,27 @@ function LoginFormWrapper() {
     handleForgotPassword,
   } = useLoginForm();
 
-  const [hydrated, setHydrated] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
 
+  // Dacă utilizatorul e deja autentificat, nu mai are ce căuta pe pagina de login.
   useEffect(() => {
-    setHydrated(true);
-  }, []);
+    if (!authLoading && user) {
+      router.replace("/home");
+    }
+  }, [authLoading, user, router]);
+
+  if (authLoading) {
+    return (
+      <div className="space-bg flex h-dvh items-center justify-center overflow-hidden p-6">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400" />
+      </div>
+    );
+  }
+
+  if (user) {
+    return null;
+  }
 
   return (
     <div
@@ -42,7 +60,7 @@ function LoginFormWrapper() {
           forgotError={forgotError}
           onSubmit={handleLogin}
           onForgotPassword={handleForgotPassword}
-          hydrated={hydrated}
+          hydrated={true}
         />
       </LoginCard>
     </div>

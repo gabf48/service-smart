@@ -25,16 +25,49 @@ type StorageState = {
 };
 
 // Extended auth state with Supabase session for restoration in tests
+type StoredSessionUser = {
+  id: string;
+  email: string | null | undefined;
+  user_metadata: Record<string, unknown>;
+  app_metadata: Record<string, unknown>;
+};
+
+type CapturedSupabaseSession = {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number | null | undefined;
+  user: StoredSessionUser | null;
+  // Debug fields returned when no session is available
+  _debug?: string;
+  hasSupabase?: boolean;
+  error?: string;
+};
+
 type AuthState = StorageState & {
   supabaseSession?: {
     access_token: string;
     refresh_token: string;
     expires_at: number;
-    user: any;
+    user: StoredSessionUser;
   };
 };
 
-const CONSENT_KEY = "cookie-consent";
+// Supabase client exposed on window by the app for test session restoration (untyped global)
+type SupabaseAuthWindow = {
+  auth: {
+    getSession: () => Promise<{
+      data: { session: { access_token: string; refresh_token: string; expires_at: number | null; user: { id: string; email: string | null | undefined; user_metadata: Record<string, unknown>; app_metadata: Record<string, unknown> } } | null };
+      error: { message: string } | null;
+    }>;
+  };
+};
+
+declare global {
+  interface Window {
+    __supabase?: SupabaseAuthWindow;
+  }
+}
+
 const CONSENT_VERSION = "1.0";
 
 function getFullConsent() {
@@ -53,7 +86,7 @@ function getFullConsent() {
  * Uses page.evaluate with polling to avoid waitForFunction serialization issues.
  * Returns the session object or throws on timeout.
  */
-async function waitForAndCaptureSession(page: Page, label: string, timeout = 60000): Promise<any> {
+async function waitForAndCaptureSession(page: Page, label: string, timeout = 60000): Promise<CapturedSupabaseSession> {
   console.log(`${label}: [Node] Waiting for and capturing Supabase session...`);
   process.stdout.write(`${label}: [Node] Waiting for and capturing Supabase session...\n`);
 
@@ -66,9 +99,9 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
     process.stdout.write(`${label}: [Node] Polling for session... (${Math.round((Date.now() - startTime) / 1000)}s elapsed)\n`);
 
     const sessionData = await page.evaluate(async () => {
-      if (typeof window !== "undefined" && (window as any).__supabase) {
+      if (typeof window !== "undefined" && window.__supabase) {
         try {
-          const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+          const { data: { session }, error } = await window.__supabase.auth.getSession();
           if (session) {
             // Return plain serializable object
             return {
@@ -117,9 +150,9 @@ async function waitForAndCaptureSession(page: Page, label: string, timeout = 600
   // Final debug attempt
   console.log(`${label}: [Node] Final debug attempt...`);
   const finalDebug = await page.evaluate(async () => {
-    if (typeof window !== "undefined" && (window as any).__supabase) {
+    if (typeof window !== "undefined" && window.__supabase) {
       try {
-        const { data: { session }, error } = await (window as any).__supabase.auth.getSession();
+        const { data: { session }, error } = await window.__supabase.auth.getSession();
         return { session: !!session, error: error?.message, hasSupabase: true };
       } catch (e) {
         return { error: String(e), hasSupabase: true };
@@ -193,7 +226,7 @@ export async function loginAndStoreState({
   // Debug: log where we landed after initial navigation
   console.log(`${label}: After goto ${checkUrl}, URL: ${page.url()}, Title: ${await page.title()}`);
 
-  let capturedSession: any = null;
+  let capturedSession: CapturedSupabaseSession | null = null;
 
   // Wait for either logout button (authenticated) or login form (unauthenticated) to appear
   // Also handle the "Se verifică accesul..." loading state on dashboard pages

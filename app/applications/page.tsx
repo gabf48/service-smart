@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Briefcase, Plus, Edit, Trash2, FileText, Upload, Download, Eye, ChevronDown, ChevronUp, Clock, Mail, Phone, Globe, MapPin, Star, Award, Target, TrendingUp, AlertCircle, CheckCircle, XCircle, HelpCircle, Loader2, Filter, Calendar, Building2, File, Paperclip, Search, RotateCcw } from "lucide-react";
-import type { ServiceClientApplication, ServiceApplicationCompany, ServiceApplicationStage, ServiceApplicationSource, CreateClientApplicationInput, UpdateClientApplicationInput, ServiceApplicationDocument, ApplicationStats, CreateApplicationDocumentInput } from "@/lib/service/types";
+import { Briefcase, Plus, Edit, Trash2, FileText, Clock, Mail, Phone, Globe, XCircle, Loader2, Building2, Paperclip, Search, RotateCcw } from "lucide-react";
+import type { ServiceClientApplication, ServiceApplicationCompany, ServiceApplicationStage, ServiceApplicationSource, CreateClientApplicationInput, UpdateClientApplicationInput, ApplicationStats } from "@/lib/service/types";
 import {
   listClientApplications,
   listApplicationCompanies,
@@ -12,7 +12,6 @@ import {
   createClientApplication,
   updateClientApplication,
   deleteClientApplication,
-  setApplicationStage,
   getApplicationWithDetails,
   createApplicationCompany,
   updateApplicationCompany,
@@ -41,7 +40,6 @@ function AdminApplicationsPageContent() {
   const [sources, setSources] = useState<ServiceApplicationSource[]>([]);
   const [stats, setStats] = useState<ApplicationStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(true);
   const companiesRevision = useRef(0);
 
   // Filters
@@ -95,46 +93,20 @@ function AdminApplicationsPageContent() {
   }, []);
 
   const fetchStats = useCallback(async () => {
-    setStatsLoading(true);
     try {
       const statsData = await getApplicationStats("all");
       setStats(statsData);
     } catch (err) {
       console.error("Failed to fetch stats:", err);
-    } finally {
-      setStatsLoading(false);
     }
   }, []);
 
+  // Standard fetch-on-mount pattern: fetch data from external systems (Supabase) on mount.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching on mount, intentional
   useEffect(() => {
     fetchData();
     fetchStats();
   }, [fetchData, fetchStats]);
-
-  const handleCreateApplication = async (data: CreateClientApplicationInput) => {
-    try {
-      const newApp = await createClientApplication(data);
-      setApplications(prev => [newApp, ...prev]);
-      setShowForm(false);
-      fetchStats();
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  const handleUpdateApplication = async (id: string, data: UpdateClientApplicationInput) => {
-    try {
-      await updateClientApplication(id, data);
-      const updated = await getApplicationWithDetails(id);
-      if (updated) {
-        setApplications(prev => prev.map(a => a.id === id ? updated : a));
-      }
-      setEditingApplication(null);
-      fetchStats();
-    } catch (err) {
-      throw err;
-    }
-  };
 
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "application" | "company"; id: string; name: string } | null>(null);
   const [deletingTarget, setDeletingTarget] = useState(false);
@@ -232,23 +204,6 @@ function AdminApplicationsPageContent() {
       await handleUpdateCompany(editingCompany.id, data);
     } else {
       await handleCreateCompany(data);
-    }
-  };
-
-  const handleStageChange = async (applicationId: string, newStageId: string) => {
-    try {
-      await setApplicationStage(applicationId, newStageId);
-      const updated = await getApplicationWithDetails(applicationId);
-      if (updated) {
-        setApplications(prev => prev.map(a => a.id === applicationId ? updated : a));
-        if (selectedApplication?.id === applicationId) {
-          setSelectedApplication(updated);
-        }
-      }
-      fetchStats();
-    } catch (err) {
-      console.error("Failed to change stage:", err);
-      alert("Eroare la schimbarea stadiului");
     }
   };
 
@@ -695,21 +650,21 @@ function AdminApplicationsPageContent() {
       {selectedApplication && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex items-start justify-between mb-6">
-                <div>
-                  <h3 className="text-xl font-semibold text-white">{selectedApplication.company?.name || "Companie necunoscută"}</h3>
-                  <p className="text-gray-400 mt-1">{selectedApplication.position_title}</p>
-                </div>
-                <button
-                  onClick={() => setSelectedApplication(null)}
-                  aria-label="Închide detaliile aplicației"
-                  className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
-                >
-                  <XCircle className="w-5 h-5" />
-                </button>
+            <div className="sticky top-0 z-10 bg-gray-900 px-6 pt-6 pb-4 flex items-start justify-between">
+              <div>
+                <h3 className="text-xl font-semibold text-white">{selectedApplication.company?.name || "Companie necunoscută"}</h3>
+                <p className="text-gray-400 mt-1">{selectedApplication.position_title}</p>
               </div>
+              <button
+                onClick={() => setSelectedApplication(null)}
+                aria-label="Închide detaliile aplicației"
+                className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
 
+            <div className="px-6 pb-6">
               <div className="grid grid-cols-2 md:grid-cols-2 gap-4 mb-6">
                 <div>
                   <label className="text-xs text-gray-500 uppercase tracking-wider">Stadiu</label>

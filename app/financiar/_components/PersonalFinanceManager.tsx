@@ -136,6 +136,33 @@ function formatDate(value: string) {
   });
 }
 
+/*──────────────────────────────────────────────────────────────
+  Export CSV (descărcare pe client, fără requesturi suplimentare)
+──────────────────────────────────────────────────────────────*/
+function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
+  if (rows.length === 0) {
+    alert("Nu există tranzacții de exportat pentru această selecție.");
+    return;
+  }
+  const headers = Object.keys(rows[0]);
+  const escapeCsv = (value: unknown) => {
+    const text = String(value ?? "");
+    if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+    return text;
+  };
+  const csv = [headers.join(","), ...rows.map((row) => headers.map((h) => escapeCsv(row[h])).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 const ACCOUNT_BALANCE_CLASS: Record<string, string> = {
   ing: "border-orange-400/50 bg-orange-400/[0.06]",
   bt: "border-yellow-400/50 bg-yellow-400/[0.06]",
@@ -710,6 +737,51 @@ export function PersonalFinanceManager() {
       ? FINANCE_ACCOUNTS.find((account) => account.code === activity.destination_account_code)?.label ?? activity.destination_account_code
       : "—";
     return `Transfer ${fromLabel} → ${toLabel}`;
+  };
+
+  /*────────────────────────────────────────────────────────────
+    Exporturi: rânduri CSV pentru o activitate financiară
+  ────────────────────────────────────────────────────────────*/
+  const financeActivityRow = (activity: FinanceActivity) => {
+    const account = FINANCE_ACCOUNTS.find((a) => a.code === activity.account_code);
+    const destinationLabel = activity.destination_account_code
+      ? FINANCE_ACCOUNTS.find((a) => a.code === activity.destination_account_code)?.label
+      : null;
+    let type: string;
+    let amount: number;
+    if (activity.entry_type === "income") {
+      type = "Incasare";
+      amount = activity.amount;
+    } else if (activity.entry_type === "expense") {
+      type = "Cheltuiala";
+      amount = activity.amount;
+    } else {
+      type = `Transfer ${account?.label ?? activity.account_code} → ${destinationLabel ?? "-"}`;
+      amount = 0;
+    }
+    return {
+      Data: activity.date,
+      Card: account?.label ?? activity.account_code,
+      Tip: type,
+      Titlu: activity.title,
+      "Suma (RON)": amount,
+      Categorie: activity.entry_type === "transfer" ? "" : activity.category,
+      Planificat: activity.planned ? "Da" : "Nu",
+    };
+  };
+
+  const handleExportCard = (accountCode: string) => {
+    const account = FINANCE_ACCOUNTS.find((a) => a.code === accountCode);
+    const rows = activities
+      .filter((a) => a.account_code === accountCode)
+      .filter((a) => selectedMonths.length === 0 || selectedMonths.includes(a.date.slice(0, 7)))
+      .map(financeActivityRow);
+    exportToCsv(`extract-${account?.label ?? accountCode}-${getLocalDate()}.csv`, rows);
+  };
+
+  const handleExportMonth = (month: string) => {
+    const rows = activities.filter((a) => a.date.slice(0, 7) === month).map(financeActivityRow);
+    exportToCsv(`extract-luna-${month}-${getLocalDate()}.csv`, rows);
   };
 
   const monthlyTrend = useMemo(() => {
@@ -1445,11 +1517,22 @@ export function PersonalFinanceManager() {
                   {FINANCE_ACCOUNTS.map((account) => (
                     <div key={account.code} className="flex items-center justify-between gap-2">
                       <span className="truncate text-white/50" title={account.label}>{account.label}</span>
-                      <span
-                        className={`shrink-0 font-semibold ${(perAccount[account.code] ?? 0) >= 0 ? "text-white/85" : "text-rose-300"}`}
-                      >
-                        {formatMoney(perAccount[account.code] ?? 0)}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`shrink-0 font-semibold ${(perAccount[account.code] ?? 0) >= 0 ? "text-white/85" : "text-rose-300"}`}
+                        >
+                          {formatMoney(perAccount[account.code] ?? 0)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleExportCard(account.code)}
+                          className="rounded px-1.5 py-0.5 text-[10px] text-white/40 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-cyan-300 hover:border-cyan-300/40"
+                          title={`Exportă tranzacțiile ${account.label}`}
+                          aria-label={`Exportă tranzacțiile ${account.label}`}
+                        >
+                          Exportă
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -2450,6 +2533,26 @@ export function PersonalFinanceManager() {
                       <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-rose-300">
                         Ieșiri -{formatMoney(monthActivities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0))}
                       </span>
+                    </span>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleExportMonth(month);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          handleExportMonth(month);
+                        }
+                      }}
+                      className="ml-2 inline-block rounded px-2 py-1 text-[10px] text-white/50 border border-white/10 bg-white/5 hover:bg-white/10 hover:text-cyan-300 hover:border-cyan-300/40 transition-colors focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                      title={`Exportă tranzacțiile lunii ${CALENDAR_MONTHS.find((item) => item.value === month)?.label ?? month}`}
+                      aria-label={`Exportă tranzacțiile lunii ${CALENDAR_MONTHS.find((item) => item.value === month)?.label ?? month}`}
+                    >
+                      Exportă luna
                     </span>
                   </button>
                   {expandedMonths.has(month) && (

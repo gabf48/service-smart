@@ -23,7 +23,7 @@ export default function HomeMap({
   whatsappWa,
 }: Props) {
   const { place, geoError, setGeoError } = useGeocodedPlace(addressQuery);
-  const { distanceKm } = useUserDistance(place, setGeoError);
+  const { distanceKm } = useUserDistance();
 
   const pinIcon = useMemo(
     () =>

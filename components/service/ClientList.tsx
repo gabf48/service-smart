@@ -142,10 +142,19 @@ export function ClientList({
   const executeBulkDelete = async () => {
     setBulkDeleting(true);
     try {
-      await deleteClientsBulk(selectedClientIds);
-      setSelectedClientIds([]);
+      const result = await deleteClientsBulk(selectedClientIds);
+
+      // Keep only the clients that failed to delete selected, so they can be retried.
+      setSelectedClientIds(result.failed.map((f) => f.id));
+
+      // Reconcile the list with the server: successfully deleted clients are gone
+      // from the DB, the failed ones are still there.
       if (onClientsBulkDeleted) {
         onClientsBulkDeleted();
+      }
+
+      if (result.failed.length > 0) {
+        alert(`Nu s-au putut șterge ${result.failed.length} clienți. Vezi detaliile în consola browserului.`);
       }
     } catch (error) {
       console.error("Bulk delete failed:", error);
