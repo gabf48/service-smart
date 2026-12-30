@@ -742,26 +742,49 @@ export function PersonalFinanceManager() {
   /*────────────────────────────────────────────────────────────
     Exporturi: rânduri CSV pentru o activitate financiară
   ────────────────────────────────────────────────────────────*/
-  const financeActivityRow = (activity: FinanceActivity) => {
+  const financeActivityRow = (activity: FinanceActivity, forAccountCode?: string) => {
     const account = FINANCE_ACCOUNTS.find((a) => a.code === activity.account_code);
-    const destinationLabel = activity.destination_account_code
-      ? FINANCE_ACCOUNTS.find((a) => a.code === activity.destination_account_code)?.label
+    const destinationAccount = activity.destination_account_code
+      ? FINANCE_ACCOUNTS.find((a) => a.code === activity.destination_account_code)
       : null;
+    const destinationLabel = destinationAccount?.label ?? null;
+
+    const isSource = activity.account_code === forAccountCode;
+    const isDestination = Boolean(forAccountCode) && activity.destination_account_code === forAccountCode;
+
     let type: string;
     let amount: number;
+    let cardLabel: string;
+
     if (activity.entry_type === "income") {
       type = "Incasare";
       amount = activity.amount;
+      cardLabel = account?.label ?? activity.account_code;
     } else if (activity.entry_type === "expense") {
       type = "Cheltuiala";
       amount = activity.amount;
+      cardLabel = account?.label ?? activity.account_code;
     } else {
-      type = `Transfer ${account?.label ?? activity.account_code} → ${destinationLabel ?? "-"}`;
-      amount = 0;
+      // transfer
+      if (isDestination) {
+        // Cardul curent este destinatarul transferului: valoarea intra pe acest card.
+        type = `Transfer primit de la ${account?.label ?? activity.account_code}`;
+        amount = activity.amount;
+        cardLabel = destinationAccount?.label ?? activity.destination_account_code ?? "-";
+      } else if (isSource) {
+        // Cardul curent este sursa transferului: valoarea iese de pe acest card.
+        type = `Transfer trimis către ${destinationLabel ?? "-"}`;
+        amount = 0;
+        cardLabel = account?.label ?? activity.account_code;
+      } else {
+        type = `Transfer ${account?.label ?? activity.account_code} → ${destinationLabel ?? "-"}`;
+        amount = 0;
+        cardLabel = account?.label ?? activity.account_code;
+      }
     }
     return {
       Data: activity.date,
-      Card: account?.label ?? activity.account_code,
+      Card: cardLabel,
       Tip: type,
       Titlu: activity.title,
       "Suma (RON)": amount,
@@ -774,12 +797,12 @@ export function PersonalFinanceManager() {
     const account = FINANCE_ACCOUNTS.find((a) => a.code === accountCode);
     const rows = getAccountActivities(activities, accountCode)
       .filter((a) => selectedMonths.length === 0 || selectedMonths.includes(a.date.slice(0, 7)))
-      .map(financeActivityRow);
+      .map((a) => financeActivityRow(a, accountCode));
     exportToCsv(`extract-${account?.label ?? accountCode}-${getLocalDate()}.csv`, rows);
   };
 
   const handleExportMonth = (month: string) => {
-    const rows = activities.filter((a) => a.date.slice(0, 7) === month).map(financeActivityRow);
+    const rows = activities.filter((a) => a.date.slice(0, 7) === month).map((a) => financeActivityRow(a));
     exportToCsv(`extract-luna-${month}-${getLocalDate()}.csv`, rows);
   };
 
