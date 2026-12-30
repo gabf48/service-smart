@@ -774,7 +774,7 @@ export function PersonalFinanceManager() {
       } else if (isSource) {
         // Cardul curent este sursa transferului: valoarea iese de pe acest card.
         type = `Transfer trimis către ${destinationLabel ?? "-"}`;
-        amount = 0;
+        amount = -activity.amount;
         cardLabel = account?.label ?? activity.account_code;
       } else {
         type = `Transfer ${account?.label ?? activity.account_code} → ${destinationLabel ?? "-"}`;
