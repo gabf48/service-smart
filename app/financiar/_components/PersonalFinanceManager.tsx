@@ -772,8 +772,7 @@ export function PersonalFinanceManager() {
 
   const handleExportCard = (accountCode: string) => {
     const account = FINANCE_ACCOUNTS.find((a) => a.code === accountCode);
-    const rows = activities
-      .filter((a) => a.account_code === accountCode)
+    const rows = getAccountActivities(activities, accountCode)
       .filter((a) => selectedMonths.length === 0 || selectedMonths.includes(a.date.slice(0, 7)))
       .map(financeActivityRow);
     exportToCsv(`extract-${account?.label ?? accountCode}-${getLocalDate()}.csv`, rows);
