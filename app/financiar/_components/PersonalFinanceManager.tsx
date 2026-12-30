@@ -115,6 +115,11 @@ function formatMoney(value: number) {
   }).format(value);
 }
 
+function formatMoneyCompact(value: number) {
+  const formatted = formatMoney(value);
+  return formatted.replace(/RON\s*$/, "lei").replace(/\s(?=lei)/, "\u00A0");
+}
+
 function formatPercentChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? "0%" : "+100%";
   const change = ((current - previous) / previous) * 100;
@@ -2017,7 +2022,7 @@ export function PersonalFinanceManager() {
               ))}
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {FINANCE_ACCOUNTS.map((account) => (
               <article key={account.code} className="group rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.08] to-slate-950/80 p-4 transition hover:-translate-y-0.5 hover:border-cyan-300/30">
                 <div className="flex items-start justify-between gap-3">
@@ -2025,13 +2030,17 @@ export function PersonalFinanceManager() {
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300/70">Card</p>
                     <h3 className="mt-1 text-lg font-semibold">{account.label}</h3>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     <button
                       type="button"
                       onClick={() => setAccountDraft({ code: account.code, label: account.label, is_active: account.is_active })}
-                      className="rounded-lg px-2 py-1.5 text-xs text-white/45 hover:bg-white/10 hover:text-white/80"
+                      aria-label={`Editează cardul ${account.label}`}
+                      title={`Editează ${account.label}`}
+                      className="rounded-lg p-2 text-white/45 hover:bg-white/10 hover:text-white/80"
                     >
-                      Editează
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                      </svg>
                     </button>
                     <button
                       type="button"
@@ -2041,22 +2050,26 @@ export function PersonalFinanceManager() {
                         setOverrideDraft(null);
                         setEntryDraft({ ...newEntryDraft(), account_code: account.code });
                       }}
-                      className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/20"
+                      aria-label={`Adaugă tranzacție pe ${account.label}`}
+                      title={`Adaugă tranzacție pe ${account.label}`}
+                      className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 p-2 text-cyan-200 hover:bg-cyan-400/20"
                     >
-                      + Adaugă
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <p className="mt-4 text-2xl font-bold">{formatMoney(projectedEndBalances?.[account.code] ?? (Number(accounts[account.code]) || 0))}</p>
+                <p className="mt-4 text-xl font-bold whitespace-nowrap">{formatMoneyCompact(projectedEndBalances?.[account.code] ?? (Number(accounts[account.code]) || 0))}</p>
                 <p className="mt-1 text-xs text-white/40">sold estimat · 31 dec. 2027</p>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg bg-emerald-400/[0.07] px-2.5 py-2">
+                  <div className="min-w-0 rounded-lg bg-emerald-400/[0.07] px-2.5 py-2">
                     <span className="block text-[10px] text-emerald-200/60">Intrări în perioadă</span>
-                    <span className="mt-1 block text-sm font-semibold text-emerald-300">{formatMoney(accountTotals[account.code].income)}</span>
+                    <span className="mt-1 block whitespace-nowrap text-sm font-semibold text-emerald-300">{formatMoneyCompact(accountTotals[account.code].income)}</span>
                   </div>
-                  <div className="rounded-lg bg-rose-400/[0.07] px-2.5 py-2">
+                  <div className="min-w-0 rounded-lg bg-rose-400/[0.07] px-2.5 py-2">
                     <span className="block text-[10px] text-rose-200/60">Cheltuieli în perioadă</span>
-                    <span className="mt-1 block text-sm font-semibold text-rose-300">{formatMoney(accountTotals[account.code].expense)}</span>
+                    <span className="mt-1 block whitespace-nowrap text-sm font-semibold text-rose-300">{formatMoneyCompact(accountTotals[account.code].expense)}</span>
                   </div>
                 </div>
                 <label className="mt-3 block text-xs text-white/55">
