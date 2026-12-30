@@ -1,6 +1,6 @@
 "use client";
 
-import { PHONE_TEL, ADDRESS_LABEL, EMAIL } from "./home.constants";
+import { PHONE_TEL, EMAIL } from "./home.constants";
 
 const localBusinessSchema = {
   "@context": "https://schema.org",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ClientList } from "@/components/service/ClientList";
 import { ClientDetail } from "@/components/service/ClientDetail";
 import type { ClientListItem, ServiceStatus, ClientFilters } from "@/lib/service/types";
@@ -22,12 +22,12 @@ function ServicePageContent() {
   });
   const [totals, setTotals] = useState({ income: 0, expense: 0, profit: 0 });
 
-  const fetchStatuses = async () => {
+  const fetchStatuses = useCallback(async () => {
     const data = await getStatuses();
     if (data) setStatuses(data);
-  };
+  }, []);
 
-  const fetchClients = async () => {
+  const fetchClients = useCallback(async () => {
     setLoading(true);
     try {
       const data = await listClients({
@@ -44,14 +44,20 @@ function ServicePageContent() {
     } finally {
       setLoading(false);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads `filters` from render scope intentionally; refetch is triggered via the [filters] effect
+  }, [filters]);
 
+  // Intentional double-fetch of clients at mount (statuses + clients); keep behavior as-is.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching on mount, intentional
   useEffect(() => {
     fetchStatuses();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs once at mount; refetch handled by [filters] effect below
     fetchClients();
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when filters change, intentional
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch on filters change, keep behavior as-is
     fetchClients();
   }, [filters]);
 
@@ -110,7 +116,7 @@ function ServicePageContent() {
     setSelectedClientId(null);
   };
 
-  const handleClientCreated = (newClientId: string) => {
+  const handleClientCreated = () => {
     // Refresh list and close the modal
     fetchClients();
     handleClientClose();

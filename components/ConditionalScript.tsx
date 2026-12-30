@@ -14,12 +14,12 @@ export default function ConditionalScript({
   category,
   children,
   fallback = null,
-  strategy = "afterInteractive",
 }: ConditionalScriptProps) {
   const hasConsent = useCategoryConsent(category);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration gate: only sets state after mount
     setMounted(true);
   }, []);
 

@@ -21,6 +21,11 @@ export function useAdminReviewsRealtime({
   }, [tab]);
 
   useEffect(() => {
+    // Same flag as ReviewNotificationBell: NEXT_PUBLIC_DISABLE_REVIEW_NOTIFICATIONS=true
+    // turns off review realtime entirely (staging) so no postgres_changes
+    // subscription is opened. Saves Cached Egress on the Free Plan.
+    if (process.env.NEXT_PUBLIC_DISABLE_REVIEW_NOTIFICATIONS === "true") return;
+
     const channel = supabase
       .channel("admin-reviews-realtime")
       .on(

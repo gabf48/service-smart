@@ -115,6 +115,11 @@ function formatMoney(value: number) {
   }).format(value);
 }
 
+function formatMoneyCompact(value: number) {
+  const formatted = formatMoney(value);
+  return formatted.replace(/RON\s*$/, "lei").replace(/\s(?=lei)/, "\u00A0");
+}
+
 function formatPercentChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? "0%" : "+100%";
   const change = ((current - previous) / previous) * 100;
@@ -134,6 +139,33 @@ function formatDate(value: string) {
     day: "2-digit",
     month: "short",
   });
+}
+
+/*──────────────────────────────────────────────────────────────
+  Export CSV (descărcare pe client, fără requesturi suplimentare)
+──────────────────────────────────────────────────────────────*/
+function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
+  if (rows.length === 0) {
+    alert("Nu există tranzacții de exportat pentru această selecție.");
+    return;
+  }
+  const headers = Object.keys(rows[0]);
+  const escapeCsv = (value: unknown) => {
+    const text = String(value ?? "");
+    if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+    return text;
+  };
+  const csv = [headers.join(","), ...rows.map((row) => headers.map((h) => escapeCsv(row[h])).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 const ACCOUNT_BALANCE_CLASS: Record<string, string> = {
@@ -710,6 +742,73 @@ export function PersonalFinanceManager() {
       ? FINANCE_ACCOUNTS.find((account) => account.code === activity.destination_account_code)?.label ?? activity.destination_account_code
       : "—";
     return `Transfer ${fromLabel} → ${toLabel}`;
+  };
+
+  /*────────────────────────────────────────────────────────────
+    Exporturi: rânduri CSV pentru o activitate financiară
+  ────────────────────────────────────────────────────────────*/
+  const financeActivityRow = (activity: FinanceActivity, forAccountCode?: string) => {
+    const account = FINANCE_ACCOUNTS.find((a) => a.code === activity.account_code);
+    const destinationAccount = activity.destination_account_code
+      ? FINANCE_ACCOUNTS.find((a) => a.code === activity.destination_account_code)
+      : null;
+    const destinationLabel = destinationAccount?.label ?? null;
+
+    const isSource = activity.account_code === forAccountCode;
+    const isDestination = Boolean(forAccountCode) && activity.destination_account_code === forAccountCode;
+
+    let type: string;
+    let amount: number;
+    let cardLabel: string;
+
+    if (activity.entry_type === "income") {
+      type = "Incasare";
+      amount = activity.amount;
+      cardLabel = account?.label ?? activity.account_code;
+    } else if (activity.entry_type === "expense") {
+      type = "Cheltuiala";
+      amount = activity.amount;
+      cardLabel = account?.label ?? activity.account_code;
+    } else {
+      // transfer
+      if (isDestination) {
+        // Cardul curent este destinatarul transferului: valoarea intra pe acest card.
+        type = `Transfer primit de la ${account?.label ?? activity.account_code}`;
+        amount = activity.amount;
+        cardLabel = destinationAccount?.label ?? activity.destination_account_code ?? "-";
+      } else if (isSource) {
+        // Cardul curent este sursa transferului: valoarea iese de pe acest card.
+        type = `Transfer trimis către ${destinationLabel ?? "-"}`;
+        amount = -activity.amount;
+        cardLabel = account?.label ?? activity.account_code;
+      } else {
+        type = `Transfer ${account?.label ?? activity.account_code} → ${destinationLabel ?? "-"}`;
+        amount = 0;
+        cardLabel = account?.label ?? activity.account_code;
+      }
+    }
+    return {
+      Data: activity.date,
+      Card: cardLabel,
+      Tip: type,
+      Titlu: activity.title,
+      "Suma (RON)": amount,
+      Categorie: activity.entry_type === "transfer" ? "" : activity.category,
+      Planificat: activity.planned ? "Da" : "Nu",
+    };
+  };
+
+  const handleExportCard = (accountCode: string) => {
+    const account = FINANCE_ACCOUNTS.find((a) => a.code === accountCode);
+    const rows = getAccountActivities(activities, accountCode)
+      .filter((a) => selectedMonths.length === 0 || selectedMonths.includes(a.date.slice(0, 7)))
+      .map((a) => financeActivityRow(a, accountCode));
+    exportToCsv(`extract-${account?.label ?? accountCode}-${getLocalDate()}.csv`, rows);
+  };
+
+  const handleExportMonth = (month: string) => {
+    const rows = activities.filter((a) => a.date.slice(0, 7) === month).map((a) => financeActivityRow(a));
+    exportToCsv(`extract-luna-${month}-${getLocalDate()}.csv`, rows);
   };
 
   const monthlyTrend = useMemo(() => {
@@ -1445,11 +1544,22 @@ export function PersonalFinanceManager() {
                   {FINANCE_ACCOUNTS.map((account) => (
                     <div key={account.code} className="flex items-center justify-between gap-2">
                       <span className="truncate text-white/50" title={account.label}>{account.label}</span>
-                      <span
-                        className={`shrink-0 font-semibold ${(perAccount[account.code] ?? 0) >= 0 ? "text-white/85" : "text-rose-300"}`}
-                      >
-                        {formatMoney(perAccount[account.code] ?? 0)}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`shrink-0 font-semibold ${(perAccount[account.code] ?? 0) >= 0 ? "text-white/85" : "text-rose-300"}`}
+                        >
+                          {formatMoney(perAccount[account.code] ?? 0)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleExportCard(account.code)}
+                          className="rounded px-1.5 py-0.5 text-[10px] text-white/40 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-cyan-300 hover:border-cyan-300/40"
+                          title={`Exportă tranzacțiile ${account.label}`}
+                          aria-label={`Exportă tranzacțiile ${account.label}`}
+                        >
+                          Exportă
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1912,7 +2022,7 @@ export function PersonalFinanceManager() {
               ))}
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {FINANCE_ACCOUNTS.map((account) => (
               <article key={account.code} className="group rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.08] to-slate-950/80 p-4 transition hover:-translate-y-0.5 hover:border-cyan-300/30">
                 <div className="flex items-start justify-between gap-3">
@@ -1920,13 +2030,17 @@ export function PersonalFinanceManager() {
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300/70">Card</p>
                     <h3 className="mt-1 text-lg font-semibold">{account.label}</h3>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     <button
                       type="button"
                       onClick={() => setAccountDraft({ code: account.code, label: account.label, is_active: account.is_active })}
-                      className="rounded-lg px-2 py-1.5 text-xs text-white/45 hover:bg-white/10 hover:text-white/80"
+                      aria-label={`Editează cardul ${account.label}`}
+                      title={`Editează ${account.label}`}
+                      className="rounded-lg p-2 text-white/45 hover:bg-white/10 hover:text-white/80"
                     >
-                      Editează
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                      </svg>
                     </button>
                     <button
                       type="button"
@@ -1936,22 +2050,26 @@ export function PersonalFinanceManager() {
                         setOverrideDraft(null);
                         setEntryDraft({ ...newEntryDraft(), account_code: account.code });
                       }}
-                      className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/20"
+                      aria-label={`Adaugă tranzacție pe ${account.label}`}
+                      title={`Adaugă tranzacție pe ${account.label}`}
+                      className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 p-2 text-cyan-200 hover:bg-cyan-400/20"
                     >
-                      + Adaugă
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <p className="mt-4 text-2xl font-bold">{formatMoney(projectedEndBalances?.[account.code] ?? (Number(accounts[account.code]) || 0))}</p>
+                <p className="mt-4 text-xl font-bold whitespace-nowrap">{formatMoneyCompact(projectedEndBalances?.[account.code] ?? (Number(accounts[account.code]) || 0))}</p>
                 <p className="mt-1 text-xs text-white/40">sold estimat · 31 dec. 2027</p>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg bg-emerald-400/[0.07] px-2.5 py-2">
+                  <div className="min-w-0 rounded-lg bg-emerald-400/[0.07] px-2.5 py-2">
                     <span className="block text-[10px] text-emerald-200/60">Intrări în perioadă</span>
-                    <span className="mt-1 block text-sm font-semibold text-emerald-300">{formatMoney(accountTotals[account.code].income)}</span>
+                    <span className="mt-1 block whitespace-nowrap text-sm font-semibold text-emerald-300">{formatMoneyCompact(accountTotals[account.code].income)}</span>
                   </div>
-                  <div className="rounded-lg bg-rose-400/[0.07] px-2.5 py-2">
+                  <div className="min-w-0 rounded-lg bg-rose-400/[0.07] px-2.5 py-2">
                     <span className="block text-[10px] text-rose-200/60">Cheltuieli în perioadă</span>
-                    <span className="mt-1 block text-sm font-semibold text-rose-300">{formatMoney(accountTotals[account.code].expense)}</span>
+                    <span className="mt-1 block whitespace-nowrap text-sm font-semibold text-rose-300">{formatMoneyCompact(accountTotals[account.code].expense)}</span>
                   </div>
                 </div>
                 <label className="mt-3 block text-xs text-white/55">
@@ -2450,6 +2568,26 @@ export function PersonalFinanceManager() {
                       <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-rose-300">
                         Ieșiri -{formatMoney(monthActivities.filter((activity) => activity.entry_type === "expense").reduce((total, activity) => total + activity.amount, 0))}
                       </span>
+                    </span>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleExportMonth(month);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          handleExportMonth(month);
+                        }
+                      }}
+                      className="ml-2 inline-block rounded px-2 py-1 text-[10px] text-white/50 border border-white/10 bg-white/5 hover:bg-white/10 hover:text-cyan-300 hover:border-cyan-300/40 transition-colors focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                      title={`Exportă tranzacțiile lunii ${CALENDAR_MONTHS.find((item) => item.value === month)?.label ?? month}`}
+                      aria-label={`Exportă tranzacțiile lunii ${CALENDAR_MONTHS.find((item) => item.value === month)?.label ?? month}`}
+                    >
+                      Exportă luna
                     </span>
                   </button>
                   {expandedMonths.has(month) && (

@@ -16,6 +16,12 @@ interface ReviewNotification {
 const NOTIFICATION_LIST_LIMIT = 20;
 const REALTIME_FALLBACK_INTERVAL = 30_000;
 
+// Set NEXT_PUBLIC_DISABLE_REVIEW_NOTIFICATIONS=true on environments where
+// review notifications should be fully off (e.g. staging) — no bell, no
+// realtime subscription, no polling fallback. Saves Cached Egress on the
+// Free Plan, where every cache-hit counts against the quota.
+const DISABLED = process.env.NEXT_PUBLIC_DISABLE_REVIEW_NOTIFICATIONS === "true";
+
 export function ReviewNotificationBell() {
   const { user, role, adminMenuAccess } = useAuth();
   const userId = user?.id;
@@ -201,7 +207,7 @@ export function ReviewNotificationBell() {
     router.push("/management-reviews");
   };
 
-  if (!canManageReviews) return null;
+  if (!canManageReviews || DISABLED) return null;
 
   return (
     <div className="relative">

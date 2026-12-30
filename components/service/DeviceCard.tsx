@@ -14,6 +14,43 @@ import { formatDate, getStatusBadgeStyle } from "@/lib/service/utils";
 import { DeviceForm } from "./DeviceForm";
 import { ComponentForm } from "./ComponentForm";
 
+function CopyIconButton({ value, label, testId }: { value: string; label: string; testId?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard indisponibil (context nesecurizat) — ignorăm
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className={`inline-flex items-center align-middle transition-colors ${copied ? "text-green-400" : "text-gray-500 hover:text-white"}`}
+      title={copied ? "Copiat!" : `Copiază ${label}`}
+      aria-label={copied ? "Copiat" : `Copiază ${label}`}
+      data-testid={testId}
+    >
+      {copied ? (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      ) : (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect width="13" height="13" x="9" y="9" rx="2" ry="2" />
+          <path d="M5 15c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 interface DeviceCardProps {
   device: ServiceDevice;
   client: ClientDetail;
@@ -55,6 +92,7 @@ export function DeviceCard({
   isEditing,
   isDeleting,
 }: DeviceCardProps) {
+  const [copied, setCopied] = useState(false);
   const [showComponentForm, setShowComponentForm] = useState<{
     mode: "add" | "edit";
     type: ComponentTypeKey;
@@ -68,6 +106,22 @@ export function DeviceCard({
 
   const handleDelete = async () => {
     await onDeviceDeleted(device.id);
+  };
+
+  const copyDeviceIdentifiers = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const identifiers = [
+      device.model,
+      device.serial_number && `SN: ${device.serial_number}`,
+      device.service_tag && `Service Tag: ${device.service_tag}`,
+    ].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(identifiers.join(" · "));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard indisponibil (context nesecurizat) — ignorăm
+    }
   };
 
   const startAddComponent = (type: ComponentTypeKey) => {
@@ -117,7 +171,10 @@ export function DeviceCard({
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <span className="text-2xl flex-shrink-0">📱</span>
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h4 className="font-medium text-white truncate" data-testid={`service-device-model-${device.id}`}>{device.model}</h4>
+            <h4 className="font-medium text-white flex items-center gap-1.5 min-w-0" data-testid={`service-device-model-${device.id}`}>
+              <span className="truncate">{device.model}</span>
+              <CopyIconButton value={device.model} label="modelul" testId={`service-device-copy-model-${device.id}`} />
+            </h4>
             {device.status && (
               <span
                 className="px-2 py-0.5 text-xs rounded-full font-medium whitespace-nowrap flex-shrink-0"
@@ -156,6 +213,23 @@ export function DeviceCard({
             </div>
           ) : !isDeleting ? (
             <div className="flex gap-1">
+              <button
+                onClick={copyDeviceIdentifiers}
+                className={`p-2 hover:bg-gray-700 rounded ${copied ? "text-green-400" : "text-gray-400 hover:text-white"}`}
+                title={copied ? "Copiat!" : "Copiază identificările (model · SN · service tag)"}
+                data-testid={`service-device-copy-btn-${device.id}`}
+              >
+                {copied ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect width="13" height="13" x="9" y="9" rx="2" ry="2" />
+                    <path d="M5 15c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2" />
+                  </svg>
+                )}
+              </button>
               <button
                 onClick={(e) => { e.stopPropagation(); onStartEdit(device); }}
                 className="p-2 hover:bg-gray-700 rounded text-gray-400 hover:text-white"
@@ -212,15 +286,19 @@ export function DeviceCard({
             {/* Device Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               {device.mtm && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <span className="text-gray-500 w-32">MTM:</span>
-                  <span className="text-gray-300 font-mono">{device.mtm}</span>
+                  <span className="text-gray-300 font-mono flex items-center gap-1.5">{device.mtm}
+                    <CopyIconButton value={device.mtm} label="MTM-ul" testId={`service-device-copy-mtm-${device.id}`} />
+                  </span>
                 </div>
               )}
               {device.serial_number && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <span className="text-gray-500 w-32">Serial:</span>
-                  <span className="text-gray-300 font-mono">{device.serial_number}</span>
+                  <span className="text-gray-300 font-mono flex items-center gap-1.5">{device.serial_number}
+                    <CopyIconButton value={device.serial_number} label="serialul" testId={`service-device-copy-serial-${device.id}`} />
+                  </span>
                 </div>
               )}
               {device.mfg_yr && (
@@ -230,15 +308,19 @@ export function DeviceCard({
                 </div>
               )}
               {device.service_tag && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <span className="text-gray-500 w-32">Service Tag:</span>
-                  <span className="text-gray-300 font-mono">{device.service_tag}</span>
+                  <span className="text-gray-300 font-mono flex items-center gap-1.5">{device.service_tag}
+                    <CopyIconButton value={device.service_tag} label="service tag-ul" testId={`service-device-copy-service-tag-${device.id}`} />
+                  </span>
                 </div>
               )}
               {device.express_service_code && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <span className="text-gray-500 w-32">Express Code:</span>
-                  <span className="text-gray-300 font-mono">{device.express_service_code}</span>
+                  <span className="text-gray-300 font-mono flex items-center gap-1.5">{device.express_service_code}
+                    <CopyIconButton value={device.express_service_code} label="express code-ul" testId={`service-device-copy-express-code-${device.id}`} />
+                  </span>
                 </div>
               )}
               {device.ai_discussion_link && (

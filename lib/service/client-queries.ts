@@ -26,14 +26,40 @@ export async function listClients(filters: ClientFilters = {}): Promise<ClientLi
   if (error) throw new Error(error.message);
 
   const clients = (data || []).map(transformClientListItem);
-  const search = filters.search?.trim().toLowerCase();
-  if (!search) return clients;
 
-  return clients.filter((client) =>
-    client.name.toLowerCase().includes(search) ||
-    client.phone.toLowerCase().includes(search) ||
-    client.devices.toLowerCase().includes(search)
-  );
+  const search = filters.search?.trim().toLowerCase();
+  const statusNames = (filters.status_names || []).filter(Boolean);
+  const amountKey: Record<'profit' | 'income' | 'expense', keyof ClientListItem> = {
+    profit: 'profit',
+    income: 'total_income',
+    expense: 'total_expense',
+  };
+  const amountField = amountKey[filters.amount_field || 'profit'];
+  const minAmount = filters.min_amount;
+  const maxAmount = filters.max_amount;
+
+  return clients.filter((client) => {
+    // Căutare după nume / telefon / dispozitiv
+    if (search) {
+      const haystack = `${client.name} ${client.phone} ${client.devices}`.toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+
+    // Filtru după status: se potrivește dacă cel puțin un dispozitiv are unul dintre statusurile selectate
+    if (statusNames.length) {
+      const hasStatus = client.device_statuses?.some((ds) =>
+        statusNames.includes(ds.status_id as string)
+      );
+      if (!hasStatus) return false;
+    }
+
+    // Filtru după sumă (profit / încasat / cheltuit) cu praguri min/max
+    const amount = Number(client[amountField] || 0);
+    if (minAmount !== undefined && amount < minAmount) return false;
+    if (maxAmount !== undefined && amount > maxAmount) return false;
+
+    return true;
+  });
 }
 
 export async function listClientsOptimized(filters: ClientFilters = {}): Promise<ClientListItem[]> {

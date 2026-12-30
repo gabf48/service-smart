@@ -1,6 +1,5 @@
 import { test as base, expect } from "@playwright/test";
 import path from "path";
-import type { Page } from "@playwright/test";
 import { readSupabaseSession } from "../utils/authState";
 
 const authFilePath = path.resolve("tests/e2e/.auth/admin.json");
@@ -8,6 +7,8 @@ const authFilePath = path.resolve("tests/e2e/.auth/admin.json");
 export const test = base.extend({
   storageState: authFilePath,
 
+  // Playwright fixture, not a React component (the `page` name trips react-hooks lint)
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   page: async ({ page }, use) => {
     const supabaseSession = readSupabaseSession(authFilePath);
     console.log("[service.fixture] Loaded supabaseSession: YES");
@@ -18,8 +19,9 @@ export const test = base.extend({
       if (supabaseSession) {
         console.log("[service.fixture] Restoring Supabase session after navigation to:", url);
         await page.evaluate(async (session) => {
-          if (typeof window !== "undefined" && (window as any).__supabase) {
-            const { error } = await (window as any).__supabase.auth.setSession({
+          const w = window as any;
+          if (typeof w !== "undefined" && w.__supabase) {
+            const { error } = await w.__supabase.auth.setSession({
               access_token: session.access_token,
               refresh_token: session.refresh_token,
             });
@@ -32,8 +34,9 @@ export const test = base.extend({
         // Wait for session to be established in Supabase client
         console.log("[service.fixture] Waiting for session to be established...");
         await page.waitForFunction(async () => {
-          if (typeof window !== "undefined" && (window as any).__supabase) {
-            const { data: { session } } = await (window as any).__supabase.auth.getSession();
+          const w = window as any;
+          if (typeof w !== "undefined" && w.__supabase) {
+            const { data: { session } } = await w.__supabase.auth.getSession();
             return !!session;
           }
           return false;

@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
-type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management" | "personal-finances";
+type AdminMenuKey = "service" | "cauta-componente" | "admin-users" | "applications" | "builds" | "reviews" | "contact-management" | "personal-finances" | "trello";
 type AdminMenuGroupKey = "operations" | "moderation" | "administration";
 
 const ADMIN_MENU_GROUPS: { key: AdminMenuGroupKey; label: string }[] = [
@@ -30,6 +30,7 @@ const ADMIN_MENU_OPTIONS: {
   { key: "reviews", label: "Management Review-uri", icon: "⭐", group: "moderation", adminOnly: true },
   { key: "contact-management", label: "Solicitări de contact", icon: "📩", group: "operations", adminOnly: true },
   { key: "personal-finances", label: "Finanțe personale", icon: "💰", group: "operations", adminOnly: true, defaultOn: false },
+  { key: "trello", label: "Bilet Trello aleatoriu", icon: "🃏", group: "operations", adminOnly: true, defaultOn: false },
   { key: "admin-users", label: "User Management", icon: "👥", group: "administration" },
 ];
 

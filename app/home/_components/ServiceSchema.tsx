@@ -1,6 +1,6 @@
 "use client";
 
-import { SERVICES, PHONE_TEL, EMAIL, ADDRESS_LABEL } from "./home.constants";
+import { SERVICES, PHONE_TEL, EMAIL } from "./home.constants";
 
 const serviceSchema = {
   "@context": "https://schema.org",

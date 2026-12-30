@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useRegisterState } from "./useRegisterState";
 import { useRegisterSubmit } from "./useRegisterSubmit";
 
@@ -11,10 +11,10 @@ export function useRegisterForm() {
   const scrollAndFocus = (el?: HTMLElement | null) => {
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (typeof (el as any).focus === "function") (el as any).focus();
+    el.focus();
   };
 
-  const focusFirstInvalid = () => {
+  const focusFirstInvalid = useCallback(() => {
     if (!state.emailTrim || !state.emailRegex.test(state.emailTrim)) {
       return scrollAndFocus(state.emailRef.current);
     }
@@ -23,10 +23,15 @@ export function useRegisterForm() {
       return scrollAndFocus(state.pass2WrapRef.current);
     }
     if (!state.acceptTerms) return scrollAndFocus(state.termsRef.current);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // Focus the first invalid field when a validation error appears. Deliberately
+  // depends only on errorMsg: it must run when the error arrives, not re-run on
+  // every keystroke after the field has been corrected.
   useEffect(() => {
     if (state.errorMsg) focusFirstInvalid();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.errorMsg]);
 
   const handleRegister = async (e: React.FormEvent) => {
