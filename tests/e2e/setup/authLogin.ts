@@ -47,8 +47,8 @@ type AuthState = StorageState & {
   supabaseSession?: {
     access_token: string;
     refresh_token: string;
-    expires_at: number;
-    user: StoredSessionUser;
+    expires_at: number | null | undefined;
+    user: StoredSessionUser | null;
   };
 };
 

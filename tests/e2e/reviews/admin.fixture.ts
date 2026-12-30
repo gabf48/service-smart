@@ -4,20 +4,6 @@ import { readSupabaseSession } from "../utils/authState";
 
 const authFilePath = path.resolve("tests/e2e/.auth/admin.json");
 
-// Supabase client exposed on window by the app for test session restoration (untyped global)
-type SupabaseLike = {
-  auth: {
-    setSession: (session: { access_token: string; refresh_token: string }) => Promise<{ error: { message: string } | null }>;
-    getSession: () => Promise<{ data: { session: { access_token: string } | null } }>;
-  };
-};
-
-declare global {
-  interface Window {
-    __supabase?: SupabaseLike;
-  }
-}
-
 export const test = base.extend({
   storageState: authFilePath,
 
@@ -33,8 +19,9 @@ export const test = base.extend({
       if (supabaseSession) {
         console.log("[admin.fixture] Restoring Supabase session after navigation to:", url);
         await page.evaluate(async (session) => {
-          if (typeof window !== "undefined" && window.__supabase) {
-            const { error } = await window.__supabase.auth.setSession({
+          const w = window as any;
+          if (typeof w !== "undefined" && w.__supabase) {
+            const { error } = await w.__supabase.auth.setSession({
               access_token: session.access_token,
               refresh_token: session.refresh_token,
             });
@@ -47,8 +34,9 @@ export const test = base.extend({
         // Wait for session to be established in Supabase client
         console.log("[admin.fixture] Waiting for session to be established...");
         await page.waitForFunction(async () => {
-          if (typeof window !== "undefined" && window.__supabase) {
-            const { data: { session } } = await window.__supabase.auth.getSession();
+          const w = window as any;
+          if (typeof w !== "undefined" && w.__supabase) {
+            const { data: { session } } = await w.__supabase.auth.getSession();
             return !!session;
           }
           return false;
